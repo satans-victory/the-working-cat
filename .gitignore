@@ -1,0 +1,22 @@
+# macOS / exFAT metadata
+.DS_Store
+._*
+
+# SwiftPM / Xcode
+.build/
+.swiftpm/
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+
+# CMake / Visual Studio
+build/
+out/
+.vs/
+CMakeUserPresets.json
+
+# Packaged apps
+dist/
+
+# Python
+__pycache__/
