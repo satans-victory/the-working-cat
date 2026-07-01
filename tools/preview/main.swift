@@ -1,0 +1,178 @@
+// Developer tool: renders the cat from the shared core into PNG files.
+//
+//   CatPreview frames <dir>   preview frames + docs/preview-style contact sheet
+//   CatPreview icons <dir>    AppIcon.iconset (for iconutil) and cat.ico
+import CatCore
+import CoreGraphics
+import Foundation
+import ImageIO
+import UniformTypeIdentifiers
+
+struct Bitmap {
+    var width: Int
+    var height: Int
+    var rgba: [UInt8]
+
+    init(width: Int, height: Int, rgba: [UInt8]? = nil) {
+        self.width = width
+        self.height = height
+        self.rgba = rgba ?? [UInt8](repeating: 0, count: width * height * 4)
+    }
+
+    /// Nearest-neighbour upscale (or downscale) to the given size.
+    func resized(_ w: Int, _ h: Int) -> Bitmap {
+        var out = Bitmap(width: w, height: h)
+        for y in 0..<h {
+            for x in 0..<w {
+                let sx = x * width / w, sy = y * height / h
+                for c in 0..<4 { out.rgba[(y * w + x) * 4 + c] = rgba[(sy * width + sx) * 4 + c] }
+            }
+        }
+        return out
+    }
+
+    /// Copy `other` into this bitmap at (ox, oy), alpha-blended.
+    mutating func draw(_ other: Bitmap, at ox: Int, _ oy: Int) {
+        for y in 0..<other.height {
+            for x in 0..<other.width {
+                let s = (y * other.width + x) * 4
+                let a = Int(other.rgba[s + 3])
+                guard a > 0 else { continue }
+                let d = ((y + oy) * width + x + ox) * 4
+                for c in 0..<3 {
+                    rgba[d + c] = UInt8((Int(other.rgba[s + c]) * a + Int(rgba[d + c]) * (255 - a)) / 255)
+                }
+                rgba[d + 3] = UInt8(max(Int(rgba[d + 3]), a))
+            }
+        }
+    }
+
+    mutating func fill(_ r: UInt8, _ g: UInt8, _ b: UInt8) {
+        for i in stride(from: 0, to: rgba.count, by: 4) {
+            rgba[i] = r; rgba[i + 1] = g; rgba[i + 2] = b; rgba[i + 3] = 255
+        }
+    }
+
+    func pngData() -> Data {
+        let provider = CGDataProvider(data: Data(rgba) as CFData)!
+        let image = CGImage(
+            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+            bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+        let data = NSMutableData()
+        let dest = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(dest, image, nil)
+        CGImageDestinationFinalize(dest)
+        return data as Data
+    }
+
+    func writePNG(to url: URL) throws {
+        try pngData().write(to: url)
+        print("wrote \(url.path)")
+    }
+}
+
+func render(_ cat: OpaquePointer) -> Bitmap {
+    var bmp = Bitmap(width: Int(CAT_WIDTH), height: Int(CAT_HEIGHT))
+    cat_render(cat, &bmp.rgba)
+    return bmp
+}
+
+func tick(_ cat: OpaquePointer, seconds: Double) {
+    var t = 0.0
+    while t < seconds {
+        cat_tick(cat, 1.0 / 60.0)
+        t += 1.0 / 60.0
+    }
+}
+
+/// A few hand-made situations to look at the art.
+func frames() -> [(String, Bitmap)] {
+    var result: [(String, Bitmap)] = []
+
+    let idle = cat_create(7)!
+    cat_mouse_move(idle, 0.5, 0.5)
+    tick(idle, seconds: 1)
+    result.append(("idle", render(idle)))
+
+    let typing = cat_create(7)!
+    cat_mouse_move(typing, 0.2, 0.3)
+    cat_look_at(typing, -300, 200)
+    tick(typing, seconds: 0.5)
+    cat_key(typing, 1, 1, 0.15, Int32(CAT_ROW_TOP))
+    cat_key(typing, 2, 1, 0.55, Int32(CAT_ROW_HOME))
+    tick(typing, seconds: 0.05)
+    result.append(("typing", render(typing)))
+
+    let clicking = cat_create(7)!
+    cat_mouse_move(clicking, 0.95, 0.9)
+    cat_look_at(clicking, 400, 300)
+    tick(clicking, seconds: 0.5)
+    cat_mouse_button(clicking, Int32(CAT_BUTTON_LEFT), 1)
+    cat_key(clicking, 3, 1, 0.5, Int32(CAT_ROW_SPACE))
+    tick(clicking, seconds: 0.05)
+    result.append(("clicking", render(clicking)))
+
+    let sleepy = cat_create(7)!
+    tick(sleepy, seconds: 32.0)
+    result.append(("sleeping", render(sleepy)))
+
+    return result
+}
+
+func writeFrames(to dir: URL, scale: Int = 6) throws {
+    let shots = frames()
+    let w = Int(CAT_WIDTH) * scale, h = Int(CAT_HEIGHT) * scale, gap = 4 * scale
+    var sheet = Bitmap(width: w * 2 + gap * 3, height: h * 2 + gap * 3)
+    sheet.fill(0x2E, 0x34, 0x40)
+    for (i, (name, bmp)) in shots.enumerated() {
+        let big = bmp.resized(w, h)
+        try big.writePNG(to: dir.appendingPathComponent("\(name).png"))
+        sheet.draw(big, at: gap + (i % 2) * (w + gap), gap + (i / 2) * (h + gap))
+    }
+    try sheet.writePNG(to: dir.appendingPathComponent("preview.png"))
+}
+
+func writeIcons(to dir: URL) throws {
+    var base = Bitmap(width: Int(CAT_ICON_SIZE), height: Int(CAT_ICON_SIZE))
+    cat_render_icon(&base.rgba)
+
+    let iconset = dir.appendingPathComponent("AppIcon.iconset")
+    try FileManager.default.createDirectory(at: iconset, withIntermediateDirectories: true)
+    for size in [16, 32, 128, 256, 512] {
+        try base.resized(size, size).writePNG(to: iconset.appendingPathComponent("icon_\(size)x\(size).png"))
+        try base.resized(size * 2, size * 2)
+            .writePNG(to: iconset.appendingPathComponent("icon_\(size)x\(size)@2x.png"))
+    }
+
+    // .ico with PNG-compressed entries (supported since Windows Vista).
+    let sizes = [16, 32, 48, 64, 128, 256]
+    let pngs = sizes.map { base.resized($0, $0).pngData() }
+    var ico = Data()
+    func u16(_ v: Int) { ico.append(UInt8(v & 0xFF)); ico.append(UInt8(v >> 8 & 0xFF)) }
+    func u32(_ v: Int) { u16(v & 0xFFFF); u16(v >> 16 & 0xFFFF) }
+    u16(0); u16(1); u16(sizes.count)
+    var offset = 6 + 16 * sizes.count
+    for (size, png) in zip(sizes, pngs) {
+        ico.append(UInt8(size >= 256 ? 0 : size))
+        ico.append(UInt8(size >= 256 ? 0 : size))
+        ico.append(0); ico.append(0)
+        u16(1); u16(32)
+        u32(png.count); u32(offset)
+        offset += png.count
+    }
+    pngs.forEach { ico.append($0) }
+    let icoURL = dir.appendingPathComponent("cat.ico")
+    try ico.write(to: icoURL)
+    print("wrote \(icoURL.path)")
+}
+
+let args = CommandLine.arguments
+guard args.count == 3, ["frames", "icons"].contains(args[1]) else {
+    print("usage: CatPreview frames|icons <output dir>")
+    exit(2)
+}
+let out = URL(fileURLWithPath: args[2], isDirectory: true)
+try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+if args[1] == "frames" { try writeFrames(to: out) } else { try writeIcons(to: out) }
