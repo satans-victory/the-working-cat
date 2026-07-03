@@ -5,6 +5,7 @@ let package = Package(
     name: "WorkingCat",
     platforms: [.macOS(.v12)],
     products: [
+        .executable(name: "WorkingCat", targets: ["WorkingCat"]),
         .executable(name: "CatPreview", targets: ["CatPreview"]),
     ],
     targets: [
@@ -14,6 +15,12 @@ let package = Package(
             path: "core",
             sources: ["src"],
             publicHeadersPath: "include"
+        ),
+        // The macOS app (packaged into WorkingCat.app by macos/build-app.sh).
+        .executableTarget(
+            name: "WorkingCat",
+            dependencies: ["CatCore"],
+            path: "macos/Sources/WorkingCat"
         ),
         // Renders preview frames and app icons from the core (developer tool).
         .executableTarget(

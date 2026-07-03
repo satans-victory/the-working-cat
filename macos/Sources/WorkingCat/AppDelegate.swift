@@ -1,0 +1,223 @@
+import AppKit
+import CatCore
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let cat: OpaquePointer = cat_create(UInt32.random(in: 1...UInt32.max))
+    private var panel: CatPanel!
+    private var catView: CatView!
+    private var statusItem: NSStatusItem!
+    private var keyboard: KeyboardMonitor!
+    private var scrollMonitors: [Any] = []
+    private var timer: Timer?
+    private var lastTick = CACurrentMediaTime()
+    private var lastButtons = 0
+    private let defaults = UserDefaults.standard
+
+    private static let scales = 2...6
+
+    private var scale: Int {
+        get {
+            let value = defaults.integer(forKey: "scale")
+            return Self.scales.contains(value) ? value : 4
+        }
+        set { defaults.set(newValue, forKey: "scale") }
+    }
+
+    private var onTop: Bool {
+        get { defaults.object(forKey: "onTop") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "onTop") }
+    }
+
+    // MARK: - Lifecycle
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        catView = CatView(cat: cat)
+        catView.menuProvider = { [unowned self] in
+            let menu = NSMenu()
+            self.fill(menu)
+            return menu
+        }
+        panel = CatPanel(view: catView)
+        panel.setContentSize(contentSize)
+        restorePosition()
+        applyOnTop()
+        panel.orderFrontRegardless()
+
+        setupStatusItem()
+        setupScrollMonitors()
+        keyboard = KeyboardMonitor(cat: cat)
+        keyboard.start()
+
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(panelMoved), name: NSWindow.didMoveNotification, object: panel)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(screensChanged),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil)
+
+        let timer = Timer(timeInterval: 1.0 / 60.0, target: self, selector: #selector(tick),
+                          userInfo: nil, repeats: true)
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        savePosition()
+    }
+
+    // MARK: - Animation loop
+
+    @objc private func tick() {
+        let now = CACurrentMediaTime()
+        let dt = now - lastTick
+        lastTick = now
+
+        // Cursor position needs no permission, so the mouse paw always works.
+        let cursor = NSEvent.mouseLocation
+        if let screen = NSScreen.screens.first(where: { NSMouseInRect(cursor, $0.frame, false) }) ?? NSScreen.main {
+            let f = screen.frame
+            cat_mouse_move(cat, Float((cursor.x - f.minX) / f.width), Float(1 - (cursor.y - f.minY) / f.height))
+        }
+        let frame = panel.frame
+        let faceX = frame.minX + frame.width * CGFloat(CAT_FACE_X) / CGFloat(CAT_WIDTH)
+        let faceY = frame.maxY - frame.height * CGFloat(CAT_FACE_Y) / CGFloat(CAT_HEIGHT)
+        cat_look_at(cat, Float(cursor.x - faceX), Float(faceY - cursor.y))
+
+        let buttons = NSEvent.pressedMouseButtons
+        if buttons != lastButtons {
+            let mapping: [(bit: Int, button: Int32)] = [
+                (0, Int32(CAT_BUTTON_LEFT)), (1, Int32(CAT_BUTTON_RIGHT)), (2, Int32(CAT_BUTTON_MIDDLE)),
+            ]
+            for (bit, button) in mapping {
+                let isDown = buttons & (1 << bit) != 0
+                if isDown != (lastButtons & (1 << bit) != 0) { cat_mouse_button(cat, button, isDown ? 1 : 0) }
+            }
+            lastButtons = buttons
+        }
+
+        if cat_tick(cat, dt) != 0 { catView.needsDisplay = true }
+    }
+
+    private func setupScrollMonitors() {
+        let cat = self.cat
+        let handle: (NSEvent) -> Void = { event in
+            let delta = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY / 12 : event.scrollingDeltaY
+            if delta != 0 { cat_scroll(cat, Float(delta)) }
+        }
+        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel, handler: handle) {
+            scrollMonitors.append(monitor)
+        }
+        if let monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel, handler: { handle($0); return $0 }) {
+            scrollMonitors.append(monitor)
+        }
+    }
+
+    // MARK: - Window placement
+
+    private var contentSize: NSSize {
+        NSSize(width: CGFloat(CAT_WIDTH) * CGFloat(scale), height: CGFloat(CAT_HEIGHT) * CGFloat(scale))
+    }
+
+    private func restorePosition() {
+        if defaults.object(forKey: "x") != nil {
+            let origin = NSPoint(x: defaults.double(forKey: "x"), y: defaults.double(forKey: "y"))
+            let frame = NSRect(origin: origin, size: contentSize)
+            if NSScreen.screens.contains(where: { $0.visibleFrame.intersects(frame) }) {
+                panel.setFrameOrigin(origin)
+                return
+            }
+        }
+        moveToCorner()
+    }
+
+    @objc private func moveToCorner() {
+        guard let screen = NSScreen.main else { return }
+        let area = screen.visibleFrame, size = contentSize
+        panel.setFrameOrigin(NSPoint(x: area.maxX - size.width - 24, y: area.minY + 24))
+        savePosition()
+    }
+
+    private func savePosition() {
+        guard let panel else { return }
+        defaults.set(panel.frame.minX, forKey: "x")
+        defaults.set(panel.frame.minY, forKey: "y")
+    }
+
+    @objc private func panelMoved() { savePosition() }
+
+    @objc private func screensChanged() {
+        if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(panel.frame) }) { moveToCorner() }
+    }
+
+    private func applyOnTop() {
+        panel.level = onTop ? .floating : .normal
+    }
+
+    // MARK: - Menu
+
+    private func setupStatusItem() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let button = statusItem.button {
+            if let image = NSImage(systemSymbolName: "cat.fill", accessibilityDescription: "The Working Cat") {
+                image.isTemplate = true
+                button.image = image
+            } else {
+                button.title = "🐱"
+            }
+        }
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        fill(menu)
+    }
+
+    private func fill(_ menu: NSMenu) {
+        let sizeMenu = NSMenu()
+        for value in Self.scales {
+            let item = NSMenuItem(title: "\(value)×", action: #selector(chooseScale(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = value
+            item.state = value == scale ? .on : .off
+            sizeMenu.addItem(item)
+        }
+        let sizeItem = NSMenuItem(title: Strings.size, action: nil, keyEquivalent: "")
+        sizeItem.submenu = sizeMenu
+        menu.addItem(sizeItem)
+
+        let topItem = menu.addItem(withTitle: Strings.alwaysOnTop, action: #selector(toggleOnTop), keyEquivalent: "")
+        topItem.target = self
+        topItem.state = onTop ? .on : .off
+        menu.addItem(withTitle: Strings.moveToCorner, action: #selector(moveToCorner), keyEquivalent: "").target = self
+
+        if !keyboard.hasAccess {
+            menu.addItem(.separator())
+            menu.addItem(withTitle: Strings.allowKeyboard, action: #selector(allowKeyboard), keyEquivalent: "")
+                .target = self
+        }
+        menu.addItem(.separator())
+        menu.addItem(withTitle: Strings.quit, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    }
+
+    @objc private func chooseScale(_ sender: NSMenuItem) {
+        let old = panel.frame
+        scale = sender.tag
+        let size = contentSize
+        // Keep the cat standing on the same spot: same bottom edge and centre.
+        panel.setFrame(NSRect(x: old.midX - size.width / 2, y: old.minY, width: size.width, height: size.height),
+                       display: true)
+        savePosition()
+    }
+
+    @objc private func toggleOnTop() {
+        onTop.toggle()
+        applyOnTop()
+    }
+
+    @objc private func allowKeyboard() {
+        keyboard.openSettings()
+    }
+}

@@ -1,0 +1,13 @@
+import Foundation
+
+/// UI strings: Russian when the system prefers Russian, English otherwise.
+enum Strings {
+    private static let russian = Locale.preferredLanguages.first?.hasPrefix("ru") ?? false
+    private static func pick(_ en: String, _ ru: String) -> String { russian ? ru : en }
+
+    static let size = pick("Size", "Размер")
+    static let alwaysOnTop = pick("Always on Top", "Поверх всех окон")
+    static let moveToCorner = pick("Move to Corner", "Вернуть в угол")
+    static let allowKeyboard = pick("Allow Keyboard Access…", "Разрешить доступ к клавиатуре…")
+    static let quit = pick("Quit The Working Cat", "Выйти")
+}
