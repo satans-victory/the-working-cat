@@ -1,0 +1,524 @@
+// The Working Cat for Windows.
+//
+// A per-pixel-alpha layered window that shows the shared core's picture,
+// plus low-level keyboard and mouse hooks that feed the core with what the
+// user is doing. Lives in the notification area (tray); no console, no deps.
+#ifndef UNICODE
+#define UNICODE
+#endif
+#ifndef _UNICODE
+#define _UNICODE
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef WINVER
+#define WINVER 0x0A00
+#endif
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0A00
+#endif
+#include <windows.h>
+#include <shellapi.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cwchar>
+#include <vector>
+
+#include "cat_core.h"
+#include "resource.h"
+
+namespace {
+
+constexpr UINT kTrayMessage = WM_APP + 1;
+constexpr UINT_PTR kTimerId = 1;
+constexpr UINT kTrayId = 1;
+constexpr wchar_t kWindowClass[] = L"TheWorkingCat";
+constexpr wchar_t kRegistryPath[] = L"Software\\TheWorkingCat";
+constexpr int kScales[] = {2, 3, 4, 5, 6, 8, 10};
+
+enum Command : UINT {
+    kCmdScaleBase = 100, // + scale
+    kCmdTopmost = 200,
+    kCmdCorner = 201,
+    kCmdQuit = 202,
+};
+
+struct App {
+    HINSTANCE instance = nullptr;
+    HWND hwnd = nullptr;
+    CatState *cat = nullptr;
+    HHOOK keyboardHook = nullptr;
+    HHOOK mouseHook = nullptr;
+    HICON iconLarge = nullptr;
+    HICON iconSmall = nullptr;
+    UINT taskbarCreated = 0;
+    bool russian = false;
+    int scale = 4;
+    bool topmost = true;
+
+    bool dragging = false;
+    POINT dragOffset{};
+
+    std::vector<uint8_t> pixels = std::vector<uint8_t>(CAT_WIDTH * CAT_HEIGHT * 4);
+    HDC memDC = nullptr;
+    HBITMAP dib = nullptr;
+    HGDIOBJ oldBitmap = nullptr;
+    uint32_t *dibBits = nullptr;
+    int dibScale = 0;
+
+    LARGE_INTEGER frequency{};
+    LARGE_INTEGER lastTick{};
+};
+
+App g;
+
+const wchar_t *Text(const wchar_t *english, const wchar_t *russian) {
+    return g.russian ? russian : english;
+}
+
+// ------------------------------------------------------------------ settings
+
+DWORD ReadSetting(const wchar_t *name, DWORD fallback) {
+    DWORD value = 0;
+    DWORD size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER, kRegistryPath, name, RRF_RT_REG_DWORD, nullptr, &value, &size) ==
+        ERROR_SUCCESS) {
+        return value;
+    }
+    return fallback;
+}
+
+void WriteSetting(const wchar_t *name, DWORD value) {
+    HKEY key = nullptr;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, kRegistryPath, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key,
+                        nullptr) == ERROR_SUCCESS) {
+        RegSetValueExW(key, name, 0, REG_DWORD, reinterpret_cast<const BYTE *>(&value), sizeof(value));
+        RegCloseKey(key);
+    }
+}
+
+bool IsValidScale(int scale) {
+    return std::find(std::begin(kScales), std::end(kScales), scale) != std::end(kScales);
+}
+
+int DefaultScale() {
+    // About 4 cat pixels per 96-dpi pixel, rounded to the closest offered size.
+    const double wanted = 4.0 * GetDpiForSystem() / 96.0;
+    int best = kScales[0];
+    for (int s : kScales) {
+        if (std::fabs(s - wanted) < std::fabs(best - wanted)) best = s;
+    }
+    return best;
+}
+
+SIZE WindowSize() {
+    return SIZE{CAT_WIDTH * g.scale, CAT_HEIGHT * g.scale};
+}
+
+POINT CornerPosition() {
+    RECT work{};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+    const SIZE size = WindowSize();
+    const int margin = 6 * g.scale;
+    return POINT{work.right - size.cx - margin, work.bottom - size.cy - margin};
+}
+
+void SavePosition() {
+    RECT r{};
+    if (!GetWindowRect(g.hwnd, &r)) return;
+    WriteSetting(L"X", static_cast<DWORD>(r.left));
+    WriteSetting(L"Y", static_cast<DWORD>(r.top));
+    WriteSetting(L"HasPosition", 1);
+}
+
+// ------------------------------------------------------------------ keyboard layout
+
+struct KeyPosition {
+    float column; // in key widths from the left edge of an ANSI keyboard, 0..14
+    int row;      // CAT_ROW_*
+};
+
+// Scan codes (set 1) follow the physical layout, so positions are easy to derive.
+KeyPosition PositionForScanCode(DWORD sc, bool extended) {
+    if (extended) {
+        switch (sc) {
+        case 0x1C: return {14.0f, CAT_ROW_BOTTOM};  // numpad enter
+        case 0x1D: return {13.5f, CAT_ROW_SPACE};   // right ctrl
+        case 0x38: return {12.5f, CAT_ROW_SPACE};   // right alt
+        case 0x5B: return {2.0f, CAT_ROW_SPACE};    // left win
+        case 0x5C: return {12.0f, CAT_ROW_SPACE};   // right win
+        case 0x5D: return {13.0f, CAT_ROW_SPACE};   // menu
+        case 0x48: return {13.7f, CAT_ROW_BOTTOM};  // up
+        case 0x4B: return {13.0f, CAT_ROW_SPACE};   // left
+        case 0x50: return {13.7f, CAT_ROW_SPACE};   // down
+        case 0x4D: return {14.0f, CAT_ROW_SPACE};   // right
+        default: return {14.0f, CAT_ROW_TOP};       // insert, home, page up, delete, ...
+        }
+    }
+    if (sc == 0x01) return {0.0f, CAT_ROW_TOP};                                     // esc
+    if (sc >= 0x02 && sc <= 0x0D) return {float(sc - 0x02) + 1.0f, CAT_ROW_TOP};    // 1 .. =
+    if (sc == 0x0E) return {13.5f, CAT_ROW_TOP};                                    // backspace
+    if (sc == 0x0F) return {0.5f, CAT_ROW_TOP};                                     // tab
+    if (sc >= 0x10 && sc <= 0x1B) return {float(sc - 0x10) + 1.5f, CAT_ROW_TOP};    // q .. ]
+    if (sc == 0x1C) return {13.4f, CAT_ROW_HOME};                                   // enter
+    if (sc == 0x1D) return {1.0f, CAT_ROW_SPACE};                                   // left ctrl
+    if (sc >= 0x1E && sc <= 0x28) return {float(sc - 0x1E) + 1.8f, CAT_ROW_HOME};   // a .. '
+    if (sc == 0x29) return {0.0f, CAT_ROW_TOP};                                     // `
+    if (sc == 0x2A) return {0.9f, CAT_ROW_BOTTOM};                                  // left shift
+    if (sc == 0x2B) return {13.5f, CAT_ROW_TOP};                                    // backslash
+    if (sc >= 0x2C && sc <= 0x35) return {float(sc - 0x2C) + 2.3f, CAT_ROW_BOTTOM}; // z .. /
+    if (sc == 0x36) return {13.2f, CAT_ROW_BOTTOM};                                 // right shift
+    if (sc == 0x38) return {3.2f, CAT_ROW_SPACE};                                   // left alt
+    if (sc == 0x39) return {7.0f, CAT_ROW_SPACE};                                   // space
+    if (sc == 0x3A) return {0.7f, CAT_ROW_HOME};                                    // caps lock
+    if (sc >= 0x3B && sc <= 0x44) return {float(sc - 0x3B) + 1.0f, CAT_ROW_TOP};    // F1 .. F10
+    if (sc == 0x57 || sc == 0x58) return {float(sc - 0x57) + 11.0f, CAT_ROW_TOP};   // F11, F12
+    return {14.0f, CAT_ROW_HOME};                                                   // numpad etc.
+}
+
+// ------------------------------------------------------------------ hooks
+
+LRESULT CALLBACK KeyboardHook(int code, WPARAM wParam, LPARAM lParam) {
+    if (code == HC_ACTION && g.cat) {
+        const auto *info = reinterpret_cast<const KBDLLHOOKSTRUCT *>(lParam);
+        const bool down = wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN;
+        const bool extended = (info->flags & LLKHF_EXTENDED) != 0;
+        const KeyPosition pos = PositionForScanCode(info->scanCode, extended);
+        const int id = info->scanCode ? static_cast<int>(info->scanCode | (extended ? 0x100u : 0u))
+                                      : static_cast<int>(0x1000u | info->vkCode);
+        cat_key(g.cat, id, down ? 1 : 0, pos.column / 14.0f, pos.row);
+    }
+    return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+
+LRESULT CALLBACK MouseHook(int code, WPARAM wParam, LPARAM lParam) {
+    if (code == HC_ACTION && g.cat) {
+        const auto *info = reinterpret_cast<const MSLLHOOKSTRUCT *>(lParam);
+        switch (wParam) {
+        case WM_LBUTTONDOWN: cat_mouse_button(g.cat, CAT_BUTTON_LEFT, 1); break;
+        case WM_LBUTTONUP: cat_mouse_button(g.cat, CAT_BUTTON_LEFT, 0); break;
+        case WM_RBUTTONDOWN: cat_mouse_button(g.cat, CAT_BUTTON_RIGHT, 1); break;
+        case WM_RBUTTONUP: cat_mouse_button(g.cat, CAT_BUTTON_RIGHT, 0); break;
+        case WM_MBUTTONDOWN: cat_mouse_button(g.cat, CAT_BUTTON_MIDDLE, 1); break;
+        case WM_MBUTTONUP: cat_mouse_button(g.cat, CAT_BUTTON_MIDDLE, 0); break;
+        case WM_MOUSEWHEEL:
+        case WM_MOUSEHWHEEL:
+            cat_scroll(g.cat, static_cast<float>(GET_WHEEL_DELTA_WPARAM(info->mouseData)) / WHEEL_DELTA);
+            break;
+        default: break;
+        }
+    }
+    return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+
+// ------------------------------------------------------------------ drawing
+
+bool EnsureBitmap() {
+    if (g.dib && g.dibScale == g.scale) return true;
+    if (!g.memDC) g.memDC = CreateCompatibleDC(nullptr);
+    if (g.dib) {
+        SelectObject(g.memDC, g.oldBitmap);
+        DeleteObject(g.dib);
+        g.dib = nullptr;
+    }
+    const SIZE size = WindowSize();
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = size.cx;
+    info.bmiHeader.biHeight = -size.cy; // top-down rows
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    void *bits = nullptr;
+    g.dib = CreateDIBSection(g.memDC, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!g.dib) return false;
+    g.dibBits = static_cast<uint32_t *>(bits);
+    g.oldBitmap = SelectObject(g.memDC, g.dib);
+    g.dibScale = g.scale;
+    return true;
+}
+
+void Render() {
+    if (!EnsureBitmap()) return;
+    cat_render(g.cat, g.pixels.data());
+    const int s = g.scale;
+    SIZE size = WindowSize();
+    for (int y = 0; y < size.cy; ++y) {
+        const uint8_t *row = g.pixels.data() + static_cast<size_t>(y / s) * CAT_WIDTH * 4;
+        uint32_t *out = g.dibBits + static_cast<size_t>(y) * size.cx;
+        for (int x = 0; x < size.cx; ++x) {
+            const uint8_t *p = row + (x / s) * 4;
+            const uint32_t a = p[3];
+            const uint32_t r = p[0] * a / 255, gr = p[1] * a / 255, b = p[2] * a / 255; // premultiplied
+            out[x] = (a << 24) | (r << 16) | (gr << 8) | b;
+        }
+    }
+    POINT source{0, 0};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    UpdateLayeredWindow(g.hwnd, nullptr, nullptr, &size, g.memDC, &source, 0, &blend, ULW_ALPHA);
+}
+
+void Tick() {
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    const double dt = static_cast<double>(now.QuadPart - g.lastTick.QuadPart) / g.frequency.QuadPart;
+    g.lastTick = now;
+
+    POINT cursor;
+    if (GetCursorPos(&cursor)) {
+        MONITORINFO monitor{};
+        monitor.cbSize = sizeof(monitor);
+        if (GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST), &monitor)) {
+            const RECT &r = monitor.rcMonitor;
+            cat_mouse_move(g.cat, static_cast<float>(cursor.x - r.left) / std::max<LONG>(1, r.right - r.left),
+                           static_cast<float>(cursor.y - r.top) / std::max<LONG>(1, r.bottom - r.top));
+        }
+        RECT window{};
+        GetWindowRect(g.hwnd, &window);
+        const float faceX = window.left + (CAT_FACE_X + 0.5f) * g.scale;
+        const float faceY = window.top + static_cast<float>(CAT_FACE_Y * g.scale);
+        const float dpiScale = std::max(1u, GetDpiForWindow(g.hwnd)) / 96.0f;
+        cat_look_at(g.cat, (cursor.x - faceX) / dpiScale, (cursor.y - faceY) / dpiScale);
+    }
+    if (cat_tick(g.cat, dt)) Render();
+}
+
+// ------------------------------------------------------------------ window management
+
+void ApplyTopmost() {
+    SetWindowPos(g.hwnd, g.topmost ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
+void MoveToCorner() {
+    const POINT corner = CornerPosition();
+    SetWindowPos(g.hwnd, nullptr, corner.x, corner.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    SavePosition();
+}
+
+void EnsureOnScreen() {
+    RECT r{};
+    GetWindowRect(g.hwnd, &r);
+    if (!MonitorFromRect(&r, MONITOR_DEFAULTTONULL)) MoveToCorner();
+}
+
+void SetScale(int scale) {
+    RECT r{};
+    GetWindowRect(g.hwnd, &r);
+    const LONG centerX = (r.left + r.right) / 2;
+    const LONG bottom = r.bottom;
+    g.scale = scale;
+    const SIZE size = WindowSize();
+    // Keep the cat standing on the same spot: same bottom edge and centre.
+    SetWindowPos(g.hwnd, nullptr, centerX - size.cx / 2, bottom - size.cy, size.cx, size.cy,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
+    Render();
+    WriteSetting(L"Scale", static_cast<DWORD>(scale));
+    SavePosition();
+}
+
+void AddTrayIcon() {
+    NOTIFYICONDATAW data{};
+    data.cbSize = sizeof(data);
+    data.hWnd = g.hwnd;
+    data.uID = kTrayId;
+    data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+    data.uCallbackMessage = kTrayMessage;
+    data.hIcon = g.iconSmall;
+    wcscpy_s(data.szTip, L"The Working Cat");
+    Shell_NotifyIconW(NIM_ADD, &data);
+}
+
+void RemoveTrayIcon() {
+    NOTIFYICONDATAW data{};
+    data.cbSize = sizeof(data);
+    data.hWnd = g.hwnd;
+    data.uID = kTrayId;
+    Shell_NotifyIconW(NIM_DELETE, &data);
+}
+
+void HandleCommand(UINT command) {
+    if (command > kCmdScaleBase && command < kCmdTopmost) {
+        const int scale = static_cast<int>(command - kCmdScaleBase);
+        if (IsValidScale(scale)) SetScale(scale);
+    } else if (command == kCmdTopmost) {
+        g.topmost = !g.topmost;
+        ApplyTopmost();
+        WriteSetting(L"Topmost", g.topmost ? 1 : 0);
+    } else if (command == kCmdCorner) {
+        MoveToCorner();
+    } else if (command == kCmdQuit) {
+        DestroyWindow(g.hwnd);
+    }
+}
+
+void ShowMenu() {
+    HMENU sizeMenu = CreatePopupMenu();
+    for (int s : kScales) {
+        wchar_t label[16];
+        swprintf(label, 16, L"%d×", s);
+        AppendMenuW(sizeMenu, MF_STRING | (s == g.scale ? MF_CHECKED : MF_UNCHECKED), kCmdScaleBase + s, label);
+    }
+    HMENU menu = CreatePopupMenu();
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(sizeMenu), Text(L"Size", L"Размер"));
+    AppendMenuW(menu, MF_STRING | (g.topmost ? MF_CHECKED : MF_UNCHECKED), kCmdTopmost,
+                Text(L"Always on top", L"Поверх всех окон"));
+    AppendMenuW(menu, MF_STRING, kCmdCorner, Text(L"Move to corner", L"Вернуть в угол"));
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, kCmdQuit, Text(L"Quit", L"Выйти"));
+
+    POINT pt{};
+    GetCursorPos(&pt);
+    SetForegroundWindow(g.hwnd); // so the menu closes when clicking elsewhere
+    const UINT command = static_cast<UINT>(
+        TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, pt.x, pt.y, 0, g.hwnd, nullptr));
+    PostMessageW(g.hwnd, WM_NULL, 0, 0);
+    DestroyMenu(menu); // also destroys the submenu
+    HandleCommand(command);
+}
+
+LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (g.taskbarCreated != 0 && msg == g.taskbarCreated) { // Explorer restarted
+        AddTrayIcon();
+        return 0;
+    }
+    switch (msg) {
+    case WM_TIMER:
+        if (wParam == kTimerId) Tick();
+        return 0;
+    case WM_MOUSEACTIVATE:
+        return MA_NOACTIVATE; // never steal focus from the user's app
+    case WM_LBUTTONDOWN: {
+        POINT cursor{};
+        RECT r{};
+        GetCursorPos(&cursor);
+        GetWindowRect(hwnd, &r);
+        g.dragOffset = POINT{cursor.x - r.left, cursor.y - r.top};
+        g.dragging = true;
+        SetCapture(hwnd);
+        return 0;
+    }
+    case WM_MOUSEMOVE:
+        if (g.dragging) {
+            POINT cursor{};
+            GetCursorPos(&cursor);
+            SetWindowPos(hwnd, nullptr, cursor.x - g.dragOffset.x, cursor.y - g.dragOffset.y, 0, 0,
+                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        return 0;
+    case WM_LBUTTONUP:
+        if (g.dragging) {
+            g.dragging = false;
+            ReleaseCapture();
+            SavePosition();
+        }
+        return 0;
+    case WM_CAPTURECHANGED:
+        g.dragging = false;
+        return 0;
+    case WM_RBUTTONUP:
+        ShowMenu();
+        return 0;
+    case kTrayMessage:
+        switch (LOWORD(lParam)) {
+        case WM_LBUTTONUP:
+        case WM_RBUTTONUP:
+        case WM_CONTEXTMENU: ShowMenu(); break;
+        default: break;
+        }
+        return 0;
+    case WM_DISPLAYCHANGE:
+        EnsureOnScreen();
+        return 0;
+    case WM_DESTROY:
+        KillTimer(hwnd, kTimerId);
+        RemoveTrayIcon();
+        PostQuitMessage(0);
+        return 0;
+    default:
+        break;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+HICON LoadCatIcon(int metricX, int metricY) {
+    return static_cast<HICON>(LoadImageW(g.instance, MAKEINTRESOURCEW(IDI_CAT), IMAGE_ICON,
+                                         GetSystemMetrics(metricX), GetSystemMetrics(metricY), 0));
+}
+
+} // namespace
+
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    HANDLE mutex = CreateMutexW(nullptr, TRUE, L"Local\\TheWorkingCat.SingleInstance");
+    if (GetLastError() == ERROR_ALREADY_EXISTS) return 0; // one cat is enough
+
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+    g.instance = instance;
+    g.russian = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN;
+    g.cat = cat_create(GetTickCount() | 1u);
+    if (!g.cat) return 1;
+    QueryPerformanceFrequency(&g.frequency);
+    QueryPerformanceCounter(&g.lastTick);
+    g.iconLarge = LoadCatIcon(SM_CXICON, SM_CYICON);
+    g.iconSmall = LoadCatIcon(SM_CXSMICON, SM_CYSMICON);
+
+    const int savedScale = static_cast<int>(ReadSetting(L"Scale", 0));
+    g.scale = IsValidScale(savedScale) ? savedScale : DefaultScale();
+    g.topmost = ReadSetting(L"Topmost", 1) != 0;
+
+    const SIZE size = WindowSize();
+    POINT pos = CornerPosition();
+    if (ReadSetting(L"HasPosition", 0)) {
+        const POINT saved{static_cast<LONG>(ReadSetting(L"X", 0)), static_cast<LONG>(ReadSetting(L"Y", 0))};
+        const RECT r{saved.x, saved.y, saved.x + size.cx, saved.y + size.cy};
+        if (MonitorFromRect(&r, MONITOR_DEFAULTTONULL)) pos = saved;
+    }
+
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = WindowProc;
+    wc.hInstance = instance;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hIcon = g.iconLarge;
+    wc.hIconSm = g.iconSmall;
+    wc.lpszClassName = kWindowClass;
+    if (!RegisterClassExW(&wc)) return 1;
+
+    const DWORD exStyle = WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | (g.topmost ? WS_EX_TOPMOST : 0);
+    g.hwnd = CreateWindowExW(exStyle, kWindowClass, L"The Working Cat", WS_POPUP, pos.x, pos.y, size.cx, size.cy,
+                             nullptr, nullptr, instance, nullptr);
+    if (!g.hwnd) return 1;
+    g.taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+
+    Render();
+    ShowWindow(g.hwnd, SW_SHOWNOACTIVATE);
+    AddTrayIcon();
+
+    g.keyboardHook = SetWindowsHookExW(WH_KEYBOARD_LL, KeyboardHook, instance, 0);
+    g.mouseHook = SetWindowsHookExW(WH_MOUSE_LL, MouseHook, instance, 0);
+    SetTimer(g.hwnd, kTimerId, 16, nullptr);
+
+    MSG msg;
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+
+    if (g.keyboardHook) UnhookWindowsHookEx(g.keyboardHook);
+    if (g.mouseHook) UnhookWindowsHookEx(g.mouseHook);
+    if (g.dib) {
+        SelectObject(g.memDC, g.oldBitmap);
+        DeleteObject(g.dib);
+    }
+    if (g.memDC) DeleteDC(g.memDC);
+    cat_destroy(g.cat);
+    if (mutex) CloseHandle(mutex);
+    return 0;
+}

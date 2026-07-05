@@ -1,0 +1,31 @@
+cmake_minimum_required(VERSION 3.20)
+project(TheWorkingCat VERSION 0.1.0 LANGUAGES C CXX)
+
+# Static C/C++ runtime: the .exe runs without the Visual C++ redistributable.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+# Shared core (the macOS app builds the same sources through SwiftPM).
+add_library(catcore STATIC core/src/cat_core.c)
+target_include_directories(catcore PUBLIC core/include)
+set_target_properties(catcore PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+if(MSVC)
+  target_compile_options(catcore PRIVATE /W4 /utf-8)
+else()
+  target_compile_options(catcore PRIVATE -Wall -Wextra)
+  find_library(MATH_LIBRARY m)
+  if(MATH_LIBRARY)
+    target_link_libraries(catcore PUBLIC ${MATH_LIBRARY})
+  endif()
+endif()
+
+if(WIN32)
+  add_executable(WorkingCat WIN32 windows/src/main.cpp windows/res/app.rc)
+  target_link_libraries(WorkingCat PRIVATE catcore user32 gdi32 shell32 advapi32)
+  target_compile_definitions(WorkingCat PRIVATE UNICODE _UNICODE)
+  set_target_properties(WorkingCat PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+  if(MSVC)
+    target_compile_options(WorkingCat PRIVATE /W4 /utf-8 /permissive-)
+  elseif(MINGW)
+    target_link_options(WorkingCat PRIVATE -municode -static)
+  endif()
+endif()
