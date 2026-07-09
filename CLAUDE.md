@@ -27,5 +27,10 @@ python3 tools/commit.py -m "Сообщение коммита"
 - `tools/preview/` — Swift-утилита, рисует превью и иконки из ядра;
   `tools/make-assets.sh` обновляет `docs/preview.png`, `assets/AppIcon.icns`,
   `windows/res/cat.ico`. После изменения рисунка в ядре — перезапусти его.
+- `macos/` — приложение на Swift/AppKit, сборка: `./macos/build-app.sh`
+  (кладёт `dist/WorkingCat.app` и zip).
+- `windows/` — приложение на C++/Win32, сборка через корневой `CMakeLists.txt`.
+  Локально на Mac не собирается — проверяется в GitHub Actions
+  (`.github/workflows/build.yml`); тег `v*` публикует релиз.
 - Репозиторий может лежать на exFAT-диске: Swift-сборки идут из чистой копии
   во временной папке (`tools/staging.sh`), иначе SwiftPM спотыкается о `._*`.
