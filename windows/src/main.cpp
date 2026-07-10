@@ -47,6 +47,9 @@ enum Command : UINT {
     kCmdTopmost = 200,
     kCmdCorner = 201,
     kCmdQuit = 202,
+    kCmdLeftHanded = 203,
+    kCmdKeyboardSimple = 204,
+    kCmdKeyboardFull = 205,
 };
 
 struct App {
@@ -61,6 +64,8 @@ struct App {
     bool russian = false;
     int scale = 4;
     bool topmost = true;
+    bool leftHanded = false;
+    bool fullKeyboard = false;
 
     bool dragging = false;
     POINT dragOffset{};
@@ -140,46 +145,65 @@ void SavePosition() {
 // ------------------------------------------------------------------ keyboard layout
 
 struct KeyPosition {
-    float column; // in key widths from the left edge of an ANSI keyboard, 0..14
-    int row;      // CAT_ROW_*
+    float x; // centre of the key in key units on the core's 15-unit layout (see cat_core.h)
+    int row; // CAT_ROW_*
 };
 
 // Scan codes (set 1) follow the physical layout, so positions are easy to derive.
 KeyPosition PositionForScanCode(DWORD sc, bool extended) {
     if (extended) {
         switch (sc) {
-        case 0x1C: return {14.0f, CAT_ROW_BOTTOM};  // numpad enter
-        case 0x1D: return {13.5f, CAT_ROW_SPACE};   // right ctrl
-        case 0x38: return {12.5f, CAT_ROW_SPACE};   // right alt
-        case 0x5B: return {2.0f, CAT_ROW_SPACE};    // left win
-        case 0x5C: return {12.0f, CAT_ROW_SPACE};   // right win
-        case 0x5D: return {13.0f, CAT_ROW_SPACE};   // menu
-        case 0x48: return {13.7f, CAT_ROW_BOTTOM};  // up
-        case 0x4B: return {13.0f, CAT_ROW_SPACE};   // left
-        case 0x50: return {13.7f, CAT_ROW_SPACE};   // down
-        case 0x4D: return {14.0f, CAT_ROW_SPACE};   // right
-        default: return {14.0f, CAT_ROW_TOP};       // insert, home, page up, delete, ...
+        case 0x1C: return {13.875f, CAT_ROW_HOME};          // numpad enter
+        case 0x35: return {11.75f, CAT_ROW_BOTTOM};         // numpad /
+        case 0x1D: return {11.5f, CAT_ROW_SPACE};           // right ctrl
+        case 0x38: return {10.375f, CAT_ROW_SPACE};         // right alt
+        case 0x5B: return {2.5f, CAT_ROW_SPACE};            // left win
+        case 0x5C: return {11.5f, CAT_ROW_SPACE};           // right win
+        case 0x5D: return {11.5f, CAT_ROW_SPACE};           // menu
+        case 0x4B: return {CAT_X_ARROW_LEFT, CAT_ROW_SPACE};
+        case 0x48: return {CAT_X_ARROW_UP, CAT_ROW_SPACE};
+        case 0x50: return {CAT_X_ARROW_DOWN, CAT_ROW_SPACE};
+        case 0x4D: return {CAT_X_ARROW_RIGHT, CAT_ROW_SPACE};
+        case 0x53: return {14.0f, CAT_ROW_NUMBER};          // delete
+        default: return {14.25f, CAT_ROW_FUNCTION};         // insert, home, page up, ...
         }
     }
-    if (sc == 0x01) return {0.0f, CAT_ROW_TOP};                                     // esc
-    if (sc >= 0x02 && sc <= 0x0D) return {float(sc - 0x02) + 1.0f, CAT_ROW_TOP};    // 1 .. =
-    if (sc == 0x0E) return {13.5f, CAT_ROW_TOP};                                    // backspace
-    if (sc == 0x0F) return {0.5f, CAT_ROW_TOP};                                     // tab
-    if (sc >= 0x10 && sc <= 0x1B) return {float(sc - 0x10) + 1.5f, CAT_ROW_TOP};    // q .. ]
-    if (sc == 0x1C) return {13.4f, CAT_ROW_HOME};                                   // enter
-    if (sc == 0x1D) return {1.0f, CAT_ROW_SPACE};                                   // left ctrl
-    if (sc >= 0x1E && sc <= 0x28) return {float(sc - 0x1E) + 1.8f, CAT_ROW_HOME};   // a .. '
-    if (sc == 0x29) return {0.0f, CAT_ROW_TOP};                                     // `
-    if (sc == 0x2A) return {0.9f, CAT_ROW_BOTTOM};                                  // left shift
-    if (sc == 0x2B) return {13.5f, CAT_ROW_TOP};                                    // backslash
-    if (sc >= 0x2C && sc <= 0x35) return {float(sc - 0x2C) + 2.3f, CAT_ROW_BOTTOM}; // z .. /
-    if (sc == 0x36) return {13.2f, CAT_ROW_BOTTOM};                                 // right shift
-    if (sc == 0x38) return {3.2f, CAT_ROW_SPACE};                                   // left alt
-    if (sc == 0x39) return {7.0f, CAT_ROW_SPACE};                                   // space
-    if (sc == 0x3A) return {0.7f, CAT_ROW_HOME};                                    // caps lock
-    if (sc >= 0x3B && sc <= 0x44) return {float(sc - 0x3B) + 1.0f, CAT_ROW_TOP};    // F1 .. F10
-    if (sc == 0x57 || sc == 0x58) return {float(sc - 0x57) + 11.0f, CAT_ROW_TOP};   // F11, F12
-    return {14.0f, CAT_ROW_HOME};                                                   // numpad etc.
+    switch (sc) { // keypad (without the extended flag): press the twin key on the main block
+    case 0x47: return {7.5f, CAT_ROW_NUMBER};
+    case 0x48: return {8.5f, CAT_ROW_NUMBER};
+    case 0x49: return {9.5f, CAT_ROW_NUMBER};
+    case 0x4A: return {11.5f, CAT_ROW_NUMBER};  // -
+    case 0x4B: return {4.5f, CAT_ROW_NUMBER};
+    case 0x4C: return {5.5f, CAT_ROW_NUMBER};
+    case 0x4D: return {6.5f, CAT_ROW_NUMBER};
+    case 0x4E: return {12.5f, CAT_ROW_NUMBER};  // +
+    case 0x4F: return {1.5f, CAT_ROW_NUMBER};
+    case 0x50: return {2.5f, CAT_ROW_NUMBER};
+    case 0x51: return {3.5f, CAT_ROW_NUMBER};
+    case 0x52: return {10.5f, CAT_ROW_NUMBER};  // 0
+    case 0x53: return {10.75f, CAT_ROW_BOTTOM}; // .
+    case 0x37: return {8.5f, CAT_ROW_NUMBER};   // *
+    default: break;
+    }
+    if (sc == 0x01) return {0.75f, CAT_ROW_FUNCTION};                                      // esc
+    if (sc >= 0x3B && sc <= 0x44) return {float(sc - 0x3B) + 2.0f, CAT_ROW_FUNCTION};      // F1 .. F10
+    if (sc == 0x57 || sc == 0x58) return {float(sc - 0x57) + 12.0f, CAT_ROW_FUNCTION};     // F11, F12
+    if (sc == 0x29) return {0.5f, CAT_ROW_NUMBER};                                         // `
+    if (sc >= 0x02 && sc <= 0x0D) return {float(sc - 0x02) + 1.5f, CAT_ROW_NUMBER};        // 1 .. =
+    if (sc == 0x0E) return {14.0f, CAT_ROW_NUMBER};                                        // backspace
+    if (sc == 0x0F) return {0.75f, CAT_ROW_TOP};                                           // tab
+    if (sc >= 0x10 && sc <= 0x1B) return {float(sc - 0x10) + 2.0f, CAT_ROW_TOP};           // q .. ]
+    if (sc == 0x2B) return {14.25f, CAT_ROW_TOP};                                          // backslash
+    if (sc == 0x3A) return {0.875f, CAT_ROW_HOME};                                         // caps lock
+    if (sc >= 0x1E && sc <= 0x28) return {float(sc - 0x1E) + 2.25f, CAT_ROW_HOME};         // a .. '
+    if (sc == 0x1C) return {13.875f, CAT_ROW_HOME};                                        // enter
+    if (sc == 0x2A || sc == 0x56) return {1.125f, CAT_ROW_BOTTOM};                         // left shift, ISO extra key
+    if (sc >= 0x2C && sc <= 0x35) return {float(sc - 0x2C) + 2.75f, CAT_ROW_BOTTOM};       // z .. /
+    if (sc == 0x36) return {13.625f, CAT_ROW_BOTTOM};                                      // right shift
+    if (sc == 0x1D) return {1.5f, CAT_ROW_SPACE};                                          // left ctrl
+    if (sc == 0x38) return {3.625f, CAT_ROW_SPACE};                                        // left alt
+    if (sc == 0x39) return {7.0f, CAT_ROW_SPACE};                                          // space
+    return {14.25f, CAT_ROW_FUNCTION};                                                     // everything else
 }
 
 // ------------------------------------------------------------------ hooks
@@ -192,7 +216,7 @@ LRESULT CALLBACK KeyboardHook(int code, WPARAM wParam, LPARAM lParam) {
         const KeyPosition pos = PositionForScanCode(info->scanCode, extended);
         const int id = info->scanCode ? static_cast<int>(info->scanCode | (extended ? 0x100u : 0u))
                                       : static_cast<int>(0x1000u | info->vkCode);
-        cat_key(g.cat, id, down ? 1 : 0, pos.column / 14.0f, pos.row);
+        cat_key(g.cat, id, down ? 1 : 0, pos.x, pos.row);
     }
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
@@ -343,6 +367,11 @@ void RemoveTrayIcon() {
     Shell_NotifyIconW(NIM_DELETE, &data);
 }
 
+void ApplyCatSettings() {
+    cat_set_left_handed(g.cat, g.leftHanded ? 1 : 0);
+    cat_set_keyboard(g.cat, g.fullKeyboard ? CAT_KEYBOARD_FULL : CAT_KEYBOARD_SIMPLE);
+}
+
 void HandleCommand(UINT command) {
     if (command > kCmdScaleBase && command < kCmdTopmost) {
         const int scale = static_cast<int>(command - kCmdScaleBase);
@@ -351,6 +380,14 @@ void HandleCommand(UINT command) {
         g.topmost = !g.topmost;
         ApplyTopmost();
         WriteSetting(L"Topmost", g.topmost ? 1 : 0);
+    } else if (command == kCmdLeftHanded) {
+        g.leftHanded = !g.leftHanded;
+        ApplyCatSettings();
+        WriteSetting(L"LeftHanded", g.leftHanded ? 1 : 0);
+    } else if (command == kCmdKeyboardSimple || command == kCmdKeyboardFull) {
+        g.fullKeyboard = command == kCmdKeyboardFull;
+        ApplyCatSettings();
+        WriteSetting(L"FullKeyboard", g.fullKeyboard ? 1 : 0);
     } else if (command == kCmdCorner) {
         MoveToCorner();
     } else if (command == kCmdQuit) {
@@ -365,8 +402,16 @@ void ShowMenu() {
         swprintf(label, 16, L"%d×", s);
         AppendMenuW(sizeMenu, MF_STRING | (s == g.scale ? MF_CHECKED : MF_UNCHECKED), kCmdScaleBase + s, label);
     }
+    HMENU keyboardMenu = CreatePopupMenu();
+    AppendMenuW(keyboardMenu, MF_STRING | (g.fullKeyboard ? MF_UNCHECKED : MF_CHECKED), kCmdKeyboardSimple,
+                Text(L"Simple", L"Упрощённая"));
+    AppendMenuW(keyboardMenu, MF_STRING | (g.fullKeyboard ? MF_CHECKED : MF_UNCHECKED), kCmdKeyboardFull,
+                Text(L"Full", L"Полная"));
     HMENU menu = CreatePopupMenu();
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(sizeMenu), Text(L"Size", L"Размер"));
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(keyboardMenu), Text(L"Keyboard", L"Клавиатура"));
+    AppendMenuW(menu, MF_STRING | (g.leftHanded ? MF_CHECKED : MF_UNCHECKED), kCmdLeftHanded,
+                Text(L"Left-handed", L"Левша"));
     AppendMenuW(menu, MF_STRING | (g.topmost ? MF_CHECKED : MF_UNCHECKED), kCmdTopmost,
                 Text(L"Always on top", L"Поверх всех окон"));
     AppendMenuW(menu, MF_STRING, kCmdCorner, Text(L"Move to corner", L"Вернуть в угол"));
@@ -379,7 +424,7 @@ void ShowMenu() {
     const UINT command = static_cast<UINT>(
         TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, pt.x, pt.y, 0, g.hwnd, nullptr));
     PostMessageW(g.hwnd, WM_NULL, 0, 0);
-    DestroyMenu(menu); // also destroys the submenu
+    DestroyMenu(menu); // also destroys the submenus
     HandleCommand(command);
 }
 
@@ -472,6 +517,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     const int savedScale = static_cast<int>(ReadSetting(L"Scale", 0));
     g.scale = IsValidScale(savedScale) ? savedScale : DefaultScale();
     g.topmost = ReadSetting(L"Topmost", 1) != 0;
+    g.leftHanded = ReadSetting(L"LeftHanded", 0) != 0;
+    g.fullKeyboard = ReadSetting(L"FullKeyboard", 0) != 0;
+    ApplyCatSettings();
 
     const SIZE size = WindowSize();
     POINT pos = CornerPosition();

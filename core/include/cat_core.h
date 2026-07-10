@@ -25,11 +25,33 @@ extern "C" {
 /* Size of the square head-only picture used for app icons. */
 #define CAT_ICON_SIZE 32
 
-/* Key rows on the cat's keyboard. */
-#define CAT_ROW_TOP 0    /* F-keys, digits, Q..P */
-#define CAT_ROW_HOME 1   /* A..L, Enter */
-#define CAT_ROW_BOTTOM 2 /* Z..M, Shift */
-#define CAT_ROW_SPACE 3  /* Space, Ctrl, Alt, Cmd, arrows */
+/*
+ * Keys are described as on a laptop-style keyboard 15 key units wide:
+ * a row (CAT_ROW_*) and the centre of the key in key units from the left edge.
+ *   Function: Esc 1.5u, F1..F12, Power 1.5u
+ *   Number:   ` 1 2 3 4 5 6 7 8 9 0 - =, Backspace 2u
+ *   Top:      Tab 1.5u, Q W E R T Y U I O P [ ], \ 1.5u
+ *   Home:     Caps 1.75u, A S D F G H J K L ; ', Enter 2.25u
+ *   Bottom:   Shift 2.25u, Z X C V B N M , . /, Shift 2.75u
+ *   Space:    Fn, Ctrl, Alt, Cmd 1.25u, Space 5.5u, Cmd 1.25u, Alt, Left, Up/Down, Right
+ */
+#define CAT_ROW_FUNCTION 0
+#define CAT_ROW_NUMBER 1
+#define CAT_ROW_TOP 2
+#define CAT_ROW_HOME 3
+#define CAT_ROW_BOTTOM 4
+#define CAT_ROW_SPACE 5
+#define CAT_KEYBOARD_UNITS 15
+
+/* Up and Down share one cell of the space row (13..14). */
+#define CAT_X_ARROW_LEFT 12.5f
+#define CAT_X_ARROW_UP 13.25f
+#define CAT_X_ARROW_DOWN 13.75f
+#define CAT_X_ARROW_RIGHT 14.5f
+
+/* What the cat's keyboard looks like. */
+#define CAT_KEYBOARD_SIMPLE 0 /* seven big keys per row */
+#define CAT_KEYBOARD_FULL 1   /* every key of the layout above */
 
 #define CAT_BUTTON_LEFT 0
 #define CAT_BUTTON_RIGHT 1
@@ -40,10 +62,16 @@ typedef struct CatState CatState;
 CatState *cat_create(uint32_t seed);
 void cat_destroy(CatState *cat);
 
+/* CAT_KEYBOARD_SIMPLE (default) or CAT_KEYBOARD_FULL. */
+void cat_set_keyboard(CatState *cat, int layout);
+
+/* 0: right-handed (default), the mouse is in the cat's right paw; 1: left-handed. */
+void cat_set_left_handed(CatState *cat, int left_handed);
+
 /*
  * A key went down or up.
  *   key_id: any id unique per physical key (auto-repeat of a held key is ignored);
- *   x:      horizontal position of the key on a full keyboard, 0 = left edge, 1 = right;
+ *   x:      centre of the key in key units from the left edge (0..CAT_KEYBOARD_UNITS);
  *   row:    one of CAT_ROW_*.
  */
 void cat_key(CatState *cat, int key_id, int down, float x, int row);

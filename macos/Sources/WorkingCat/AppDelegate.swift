@@ -29,9 +29,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { defaults.set(newValue, forKey: "onTop") }
     }
 
+    private var leftHanded: Bool {
+        get { defaults.bool(forKey: "leftHanded") }
+        set { defaults.set(newValue, forKey: "leftHanded") }
+    }
+
+    private var fullKeyboard: Bool {
+        get { defaults.bool(forKey: "fullKeyboard") }
+        set { defaults.set(newValue, forKey: "fullKeyboard") }
+    }
+
     // MARK: - Lifecycle
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        applyCatSettings()
         catView = CatView(cat: cat)
         catView.menuProvider = { [unowned self] in
             let menu = NSMenu()
@@ -153,6 +164,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.level = onTop ? .floating : .normal
     }
 
+    private func applyCatSettings() {
+        cat_set_left_handed(cat, leftHanded ? 1 : 0)
+        cat_set_keyboard(cat, Int32(fullKeyboard ? CAT_KEYBOARD_FULL : CAT_KEYBOARD_SIMPLE))
+    }
+
     // MARK: - Menu
 
     private func setupStatusItem() {
@@ -188,6 +204,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         sizeItem.submenu = sizeMenu
         menu.addItem(sizeItem)
 
+        let keyboardMenu = NSMenu()
+        for (title, full) in [(Strings.keyboardSimple, false), (Strings.keyboardFull, true)] {
+            let item = NSMenuItem(title: title, action: #selector(chooseKeyboard(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = full ? 1 : 0
+            item.state = full == fullKeyboard ? .on : .off
+            keyboardMenu.addItem(item)
+        }
+        let keyboardItem = NSMenuItem(title: Strings.keyboard, action: nil, keyEquivalent: "")
+        keyboardItem.submenu = keyboardMenu
+        menu.addItem(keyboardItem)
+
+        let handItem = menu.addItem(withTitle: Strings.leftHanded, action: #selector(toggleLeftHanded), keyEquivalent: "")
+        handItem.target = self
+        handItem.state = leftHanded ? .on : .off
+
         let topItem = menu.addItem(withTitle: Strings.alwaysOnTop, action: #selector(toggleOnTop), keyEquivalent: "")
         topItem.target = self
         topItem.state = onTop ? .on : .off
@@ -210,6 +242,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.setFrame(NSRect(x: old.midX - size.width / 2, y: old.minY, width: size.width, height: size.height),
                        display: true)
         savePosition()
+    }
+
+    @objc private func chooseKeyboard(_ sender: NSMenuItem) {
+        fullKeyboard = sender.tag == 1
+        applyCatSettings()
+    }
+
+    @objc private func toggleLeftHanded() {
+        leftHanded.toggle()
+        applyCatSettings()
     }
 
     @objc private func toggleOnTop() {

@@ -40,64 +40,99 @@
 
 /* ---------------------------------------------------------------- scene layout */
 
-#define KEY_COLS 7
-#define KEY_ROWS 4
-static const int KEY_ROW_Y[KEY_ROWS] = {37, 40, 43, 46};
-static const int KEY_ROW_SHIFT[KEY_ROWS] = {0, 1, 2, 0}; /* staggered like a real keyboard */
-#define KEY_X0(row, col) (6 + 4 * (col) + KEY_ROW_SHIFT[row])
-#define SPACE_X0 14
-#define SPACE_X1 28
-
-/* Shoulders (continuous coordinates). */
+/* Shoulders (continuous coordinates). The cat faces the viewer, so its right
+   shoulder is on the viewer's left. */
 #define SHOULDER_L_X 29.5f
-#define SHOULDER_L_Y 30.5f
 #define SHOULDER_R_X 50.5f
-#define SHOULDER_R_Y 30.5f
+#define SHOULDER_Y 30.5f
 
-/* Keyboard paw resting spot, mouse resting spot and how far the mouse travels. */
-#define REST_ROW 1
-#define REST_COL 3
-#define MOUSE_X 59.0f
+/* Keyboard and mouse pad outlines share these rows; keys start at KEYS_Y0. */
+#define DEVICE_Y0 35
+#define DEVICE_Y1 49
+#define KEYS_Y0 37
+#define KEYS_H 11
+
 #define MOUSE_Y 41.5f
-#define MOUSE_RANGE_X 14.0f
 #define MOUSE_RANGE_Y 3.0f
 
+/* Where the keyboard paw rests when the cat is not typing. */
+#define REST_ROW CAT_ROW_HOME
+#define REST_X 7.0f
+
 #define MAX_HELD 32
+#define MAX_GLOW 32
+#define MAX_KEYS 96
 #define KEY_GLOW 0.15f      /* seconds a key stays lit after release */
 #define BUTTON_GLOW 0.12f
 #define HOVER_TIME 0.3      /* seconds the paw hovers over the last key */
 #define SLEEP_AFTER 30.0    /* seconds without input before the cat dozes off */
 
 enum { EYES_OPEN, EYES_BLINK, EYES_SLEEP };
+enum { PAW_PRESS, PAW_HOVER, PAW_REST };
 
 typedef struct {
-    int id, row, col;
+    int x0, y0, x1, y1; /* inclusive */
+} Rect;
+
+/* One key of a layout as a person sees their own keyboard: x to the right,
+   y from the far edge. The cat's keyboard faces the cat, so on screen it is
+   turned by 180 degrees (see key_rect). */
+typedef struct {
+    int row;      /* CAT_ROW_* (simple layout: 0..3) */
+    float u0, u1; /* span in key units (full layout) */
+    int half;     /* 0 whole key, 1 upper half, 2 lower half (up/down arrows) */
+    Rect local;
+} Key;
+
+static Key simple_keys[MAX_KEYS], full_keys[MAX_KEYS];
+static int simple_count, full_count;
+
+/* Where things stand on the desk for a handedness and keyboard choice. */
+typedef struct {
+    int full;
+    Rect keyboard, pad;       /* outlines */
+    int keys_x0, keys_w;      /* key area */
+    float keyboard_shoulder_x, mouse_shoulder_x;
+} Layout;
+
+typedef struct {
+    int id, row;
+    float x;
 } HeldKey;
+
+typedef struct {
+    int row;
+    float x, left;
+} Glow;
 
 /* Everything that affects the picture, in whole pixels / discrete states. */
 typedef struct {
+    int left_handed, full;
     int kpaw_x, kpaw_y;
     int mouse_x, mouse_y, mpaw_dy;
-    int keys;    /* bit row * KEY_COLS + col */
-    int buttons; /* bit CAT_BUTTON_* */
-    int wheel;   /* 0 idle, 1 or 2 rolling */
+    uint32_t keys[MAX_KEYS / 32]; /* lit key slots */
+    int buttons;                  /* bit CAT_BUTTON_* */
+    int wheel;                    /* 0 idle, 1 or 2 rolling */
     int eyes, look_x, look_y;
     int tail;
-    int zzz;     /* 0 awake, else number of Z's */
+    int zzz;                      /* 0 awake, else number of Z's */
 } Pose;
 
 struct CatState {
     double time;
     uint32_t rng;
+    int left_handed, full_keyboard;
 
     HeldKey held[MAX_HELD];
     int held_count;
-    float key_glow[KEY_ROWS][KEY_COLS];
+    Glow glow[MAX_GLOW];
+    int glow_count;
     float kpaw_x, kpaw_y;
-    int last_row, last_col;
+    int last_row;
+    float last_x;
     double last_key_up;
 
-    float mouse_tx, mouse_ty, mouse_x, mouse_y;
+    float mouse_x, mouse_y;
     float cursor_x, cursor_y;
     int buttons[3];
     float button_glow[3];
@@ -325,38 +360,192 @@ static void draw_desk(Image *dst, Image *layer) {
     fill_rect(dst, 66, 54, 70, 54, C_GRAIN);
 }
 
-static void draw_keyboard(Image *dst, Image *layer, int hot) {
+/* ---------------------------------------------------------------- keyboard layouts */
+
+static int round3(float u) { return (int)floorf(u * 3.0f + 0.5f); }
+
+static void add_key(Key *keys, int *count, int row, float u0, float u1, int half,
+                    int x0, int y0, int x1, int y1) {
+    Key *k = &keys[(*count)++];
+    k->row = row;
+    k->u0 = u0;
+    k->u1 = u1;
+    k->half = half;
+    k->local.x0 = x0;
+    k->local.y0 = y0;
+    k->local.x1 = x1;
+    k->local.y1 = y1;
+}
+
+/* Full layout: a 15-unit laptop keyboard, 3 pixels per unit (2 key + 1 gap). */
+static void add_full_row(int row, const float *widths, int n, int y0, int y1) {
+    float u = 0.0f;
+    int i;
+    for (i = 0; i < n; i++) {
+        float u1 = u + widths[i];
+        int x0 = round3(u), x1 = round3(u1) - 2;
+        if (row == CAT_ROW_SPACE && i == 8) { /* up and down arrows share a cell */
+            add_key(full_keys, &full_count, row, u, u1, 1, x0, y0, x1, y0);
+            add_key(full_keys, &full_count, row, u, u1, 2, x0, y1, x1, y1);
+        } else {
+            add_key(full_keys, &full_count, row, u, u1, 0, x0, y0, x1, y1);
+        }
+        u = u1;
+    }
+}
+
+static void init_tables(void) {
+    static int done = 0;
+    static const float f_row[] = {1.5f, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5f};
+    static const float num_row[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2};
+    static const float top_row[] = {1.5f, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5f};
+    static const float home_row[] = {1.75f, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.25f};
+    static const float bottom_row[] = {2.25f, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.75f};
+    static const float space_row[] = {1, 1, 1, 1.25f, 5.5f, 1.25f, 1, 1, 1, 1};
+    static const int shift[4] = {0, 1, 2, 0}; /* staggered like a real keyboard */
     int row, col;
+    if (done) return;
+    done = 1;
+
+    add_full_row(CAT_ROW_FUNCTION, f_row, 14, 0, 0);
+    add_full_row(CAT_ROW_NUMBER, num_row, 14, 1, 2);
+    add_full_row(CAT_ROW_TOP, top_row, 14, 3, 4);
+    add_full_row(CAT_ROW_HOME, home_row, 13, 5, 6);
+    add_full_row(CAT_ROW_BOTTOM, bottom_row, 12, 7, 8);
+    add_full_row(CAT_ROW_SPACE, space_row, 10, 9, 10);
+
+    /* Simple layout: 7 big keys per row, three rows and a space row. */
+    for (row = 0; row < 3; row++)
+        for (col = 0; col < 7; col++) {
+            int x0 = 4 * col + shift[row];
+            add_key(simple_keys, &simple_count, row, 0, 0, 0, x0, row * 3, x0 + 2, row * 3 + 1);
+        }
+    add_key(simple_keys, &simple_count, 3, 0, 0, 0, 0, 9, 2, 10);   /* 21: left of space */
+    add_key(simple_keys, &simple_count, 3, 0, 0, 0, 4, 9, 6, 10);   /* 22 */
+    add_key(simple_keys, &simple_count, 3, 0, 0, 0, 8, 9, 22, 10);  /* 23: space bar */
+    add_key(simple_keys, &simple_count, 3, 0, 0, 0, 24, 9, 26, 10); /* 24: right of space */
+}
+
+/* Which key slot of the layout a physical key (row, x in key units) lands on. */
+static int find_key(int full, int row, float x) {
+    if (full) {
+        int i;
+        if (x > 14.99f) x = 14.99f;
+        for (i = 0; i < full_count; i++) {
+            const Key *k = &full_keys[i];
+            float mid = (k->u0 + k->u1) * 0.5f;
+            if (k->row != row || x < k->u0 || x >= k->u1) continue;
+            if ((k->half == 1 && x >= mid) || (k->half == 2 && x < mid)) continue;
+            return i;
+        }
+        return 0;
+    } else {
+        int srow = row <= CAT_ROW_TOP ? 0 : row - CAT_ROW_TOP; /* F/digits/QWERTY share a row */
+        if (srow < 3) {
+            int col = (int)(x / CAT_KEYBOARD_UNITS * 7.0f);
+            return srow * 7 + (col < 0 ? 0 : col > 6 ? 6 : col);
+        }
+        if (x >= 4.25f && x < 9.75f) return 23;
+        if (x < 7.0f) return x < 2.0f ? 21 : 22;
+        return 24;
+    }
+}
+
+static void mirror(Rect *r) {
+    int x0 = r->x0;
+    r->x0 = W - 1 - r->x1;
+    r->x1 = W - 1 - x0;
+}
+
+static Layout make_layout(int left_handed, int full) {
+    Layout L;
+    L.full = full;
+    L.keyboard.y0 = L.pad.y0 = DEVICE_Y0;
+    L.keyboard.y1 = L.pad.y1 = DEVICE_Y1;
+    /* Right-handed: the mouse is on the cat's right, the viewer's left. */
+    if (full) {
+        L.pad.x0 = 2;
+        L.pad.x1 = 27;
+        L.keyboard.x0 = 30;
+        L.keyboard.x1 = 77;
+        L.keys_w = 44;
+    } else {
+        L.pad.x0 = 5;
+        L.pad.x1 = 35;
+        L.keyboard.x0 = 43;
+        L.keyboard.x1 = 75;
+        L.keys_w = 29;
+    }
+    L.mouse_shoulder_x = SHOULDER_L_X;
+    L.keyboard_shoulder_x = SHOULDER_R_X;
+    if (left_handed) {
+        mirror(&L.pad);
+        mirror(&L.keyboard);
+        L.mouse_shoulder_x = SHOULDER_R_X;
+        L.keyboard_shoulder_x = SHOULDER_L_X;
+    }
+    L.keys_x0 = L.keyboard.x0 + 2;
+    return L;
+}
+
+static const Key *layout_key(const Layout *L, int slot) {
+    return L->full ? &full_keys[slot] : &simple_keys[slot];
+}
+
+/* A key's place on screen: the keyboard faces the cat, so it is turned around
+   (space bar next to the cat's body, Esc on the cat's left = viewer's right). */
+static Rect key_rect(const Layout *L, const Key *k) {
+    Rect r;
+    r.x0 = L->keys_x0 + (L->keys_w - 1 - k->local.x1);
+    r.x1 = L->keys_x0 + (L->keys_w - 1 - k->local.x0);
+    r.y0 = KEYS_Y0 + (KEYS_H - 1 - k->local.y1);
+    r.y1 = KEYS_Y0 + (KEYS_H - 1 - k->local.y0);
+    return r;
+}
+
+/* Where the keyboard paw goes for a key slot. */
+static void key_paw(const Layout *L, int slot, int mode, float *x, float *y) {
+    Rect r = key_rect(L, layout_key(L, slot));
+    *x = (float)((r.x0 + r.x1) / 2);
+    *y = (float)(r.y0 - (mode == PAW_PRESS ? 4 : mode == PAW_HOVER ? 7 : 2));
+}
+
+static void mouse_home(const Layout *L, float *x, float *travel) {
+    *x = (L->pad.x0 + L->pad.x1) * 0.5f;
+    *travel = (float)(L->pad.x1 - L->pad.x0 - 16);
+}
+
+static void draw_keyboard(Image *dst, Image *layer, const Layout *L, const uint32_t *lit) {
+    int i, n = L->full ? full_count : simple_count;
     clear(layer);
-    fill_rect(layer, 5, 36, 35, 48, C_CASE);
+    fill_rect(layer, L->keyboard.x0 + 1, L->keyboard.y0 + 1, L->keyboard.x1 - 1, L->keyboard.y1 - 1, C_CASE);
     composite(dst, layer, C_OUT);
-    for (row = 0; row < KEY_ROWS; row++) {
-        int y = KEY_ROW_Y[row];
-        for (col = 0; col < KEY_COLS; col++) {
-            int lit = (hot >> (row * KEY_COLS + col)) & 1;
-            int x0 = KEY_X0(row, col), x1 = x0 + 2;
-            if (row == CAT_ROW_SPACE && col >= 2 && col <= 5) {
-                if (col != 2) continue;
-                lit = (hot >> (row * KEY_COLS + 2) & 0xF) != 0;
-                x0 = SPACE_X0;
-                x1 = SPACE_X1;
-            }
-            fill_rect(dst, x0, y, x1, y, lit ? C_HOT : C_KEY);
-            fill_rect(dst, x0, y + 1, x1, y + 1, lit ? C_HOT_S : C_KEY_S);
+    for (i = 0; i < n; i++) {
+        const Key *k = layout_key(L, i);
+        Rect r = key_rect(L, k);
+        int hot = (lit[i >> 5] >> (i & 31)) & 1;
+        if (r.y1 > r.y0) {
+            fill_rect(dst, r.x0, r.y0, r.x1, r.y0, hot ? C_HOT : C_KEY);
+            fill_rect(dst, r.x0, r.y0 + 1, r.x1, r.y1, hot ? C_HOT_S : C_KEY_S);
+        } else if (k->half == 1) {
+            fill_rect(dst, r.x0, r.y0, r.x1, r.y1, hot ? C_HOT_S : C_KEY_S);
+        } else {
+            fill_rect(dst, r.x0, r.y0, r.x1, r.y1, hot ? C_HOT : C_KEY);
         }
     }
 }
 
-static void draw_mouse(Image *dst, Image *layer, const Pose *p) {
+static void draw_mouse(Image *dst, Image *layer, const Layout *L, const Pose *p) {
     int mx = p->mouse_x, my = p->mouse_y;
     uint32_t wheel_hi, wheel_lo;
 
     clear(layer);
-    fill_rect(layer, 45, 36, 73, 48, C_PAD);
+    fill_rect(layer, L->pad.x0 + 1, L->pad.y0 + 1, L->pad.x1 - 1, L->pad.y1 - 1, C_PAD);
     composite(dst, layer, C_OUT);
-    fill_rect(dst, 45, 36, 73, 36, C_PAD_L);
+    fill_rect(dst, L->pad.x0 + 1, L->pad.y0 + 1, L->pad.x1 - 1, L->pad.y0 + 1, C_PAD_L);
 
-    /* rows my-4 .. my+5; the paw covers the back, the buttons face the viewer */
+    /* Rows my-4 .. my+5. The mouse faces the cat: the paw covers its back and
+       the buttons point at the viewer, so the cat's left button is on our right. */
     clear(layer);
     fill_rect(layer, mx - 3, my - 4, mx + 3, my + 5, C_MOUSE);
     fill_rect(layer, mx - 2, my + 5, mx + 2, my + 5, C_MOUSE_S);
@@ -367,8 +556,8 @@ static void draw_mouse(Image *dst, Image *layer, const Pose *p) {
     composite(dst, layer, C_OUT);
 
     fill_rect(dst, mx - 3, my + 2, mx + 3, my + 2, C_OUT);
-    if (p->buttons & (1 << CAT_BUTTON_LEFT)) fill_rect(dst, mx - 3, my + 3, mx - 1, my + 4, C_HOT);
-    if (p->buttons & (1 << CAT_BUTTON_RIGHT)) fill_rect(dst, mx + 1, my + 3, mx + 3, my + 4, C_HOT);
+    if (p->buttons & (1 << CAT_BUTTON_LEFT)) fill_rect(dst, mx + 1, my + 3, mx + 3, my + 4, C_HOT);
+    if (p->buttons & (1 << CAT_BUTTON_RIGHT)) fill_rect(dst, mx - 3, my + 3, mx - 1, my + 4, C_HOT);
     wheel_hi = (p->wheel || (p->buttons & (1 << CAT_BUTTON_MIDDLE))) ? C_HOT : C_WHEEL;
     wheel_lo = C_MOUSE_S;
     put(dst, mx, my + 3, p->wheel == 2 ? wheel_lo : wheel_hi);
@@ -402,17 +591,7 @@ static float frand(CatState *c) {
     return (c->rng & 0xFFFFFF) / (float)0x1000000;
 }
 
-static int key_col(float x) {
-    int col = (int)(x * KEY_COLS);
-    return col < 0 ? 0 : col >= KEY_COLS ? KEY_COLS - 1 : col;
-}
-
-/* Where the keyboard paw goes for a key: touching it, or hovering above it. */
-static void key_paw(int row, int col, int hover, float *x, float *y) {
-    if (row == CAT_ROW_SPACE && col >= 2 && col <= 5) col = 3;
-    *x = (float)(KEY_X0(row, col) + 1);
-    *y = (float)(KEY_ROW_Y[row] - 4 - (hover ? 3 : 0));
-}
+static Layout layout_of(const CatState *c) { return make_layout(c->left_handed, c->full_keyboard); }
 
 static void approach(float *value, float target, double dt, float speed) {
     *value += (target - *value) * (1.0f - expf(-(float)dt * speed));
@@ -420,18 +599,40 @@ static void approach(float *value, float target, double dt, float speed) {
 
 static int sleeping(const CatState *c) { return c->time - c->last_activity > SLEEP_AFTER; }
 
+/* The cat copies the user from its own side of the desk: moving the cursor to
+   the right (or up) makes it move its mouse to its right (or away from itself),
+   which is our left (or down). */
+static void mouse_target(const CatState *c, const Layout *L, float *x, float *y) {
+    float home, travel;
+    mouse_home(L, &home, &travel);
+    *x = home - (c->cursor_x - 0.5f) * travel;
+    *y = MOUSE_Y + (0.5f - c->cursor_y) * MOUSE_RANGE_Y;
+}
+
+static void snap_to_layout(CatState *c) {
+    Layout L = layout_of(c);
+    mouse_target(c, &L, &c->mouse_x, &c->mouse_y);
+    key_paw(&L, find_key(L.full, REST_ROW, REST_X), PAW_REST, &c->kpaw_x, &c->kpaw_y);
+}
+
 static void make_pose(const CatState *c, Pose *p) {
-    int i, row, col;
+    int i, slot;
     int asleep = sleeping(c);
     memset(p, 0, sizeof *p);
+    p->left_handed = c->left_handed;
+    p->full = c->full_keyboard;
     p->kpaw_x = (int)floorf(c->kpaw_x + 0.5f);
     p->kpaw_y = (int)floorf(c->kpaw_y + 0.5f);
     p->mouse_x = (int)floorf(c->mouse_x + 0.5f);
     p->mouse_y = (int)floorf(c->mouse_y + 0.5f);
-    for (i = 0; i < c->held_count; i++) p->keys |= 1 << (c->held[i].row * KEY_COLS + c->held[i].col);
-    for (row = 0; row < KEY_ROWS; row++)
-        for (col = 0; col < KEY_COLS; col++)
-            if (c->key_glow[row][col] > 0.0f) p->keys |= 1 << (row * KEY_COLS + col);
+    for (i = 0; i < c->held_count; i++) {
+        slot = find_key(c->full_keyboard, c->held[i].row, c->held[i].x);
+        p->keys[slot >> 5] |= 1u << (slot & 31);
+    }
+    for (i = 0; i < c->glow_count; i++) {
+        slot = find_key(c->full_keyboard, c->glow[i].row, c->glow[i].x);
+        p->keys[slot >> 5] |= 1u << (slot & 31);
+    }
     for (i = 0; i < 3; i++)
         if (c->buttons[i] || c->button_glow[i] > 0.0f) p->buttons |= 1 << i;
     if (c->wheel_timer > 0.0f) p->wheel = 1 + ((int)c->wheel_travel & 1);
@@ -448,15 +649,16 @@ static void make_pose(const CatState *c, Pose *p) {
 
 static void render_pose(const Pose *p, Image *canvas) {
     Image layer;
+    Layout L = make_layout(p->left_handed, p->full);
     clear(canvas);
     draw_tail(canvas, &layer, p->tail);
     draw_body(canvas, &layer);
     draw_head(canvas, &layer, p->eyes, p->look_x, p->look_y, 1);
     draw_desk(canvas, &layer);
-    draw_keyboard(canvas, &layer, p->keys);
-    draw_mouse(canvas, &layer, p);
-    draw_arm(canvas, &layer, SHOULDER_L_X, SHOULDER_L_Y, p->kpaw_x, p->kpaw_y);
-    draw_arm(canvas, &layer, SHOULDER_R_X, SHOULDER_R_Y, p->mouse_x, p->mouse_y - 4 + p->mpaw_dy);
+    draw_keyboard(canvas, &layer, &L, p->keys);
+    draw_mouse(canvas, &layer, &L, p);
+    draw_arm(canvas, &layer, L.keyboard_shoulder_x, SHOULDER_Y, p->kpaw_x, p->kpaw_y);
+    draw_arm(canvas, &layer, L.mouse_shoulder_x, SHOULDER_Y, p->mouse_x, p->mouse_y - 4 + p->mpaw_dy);
     if (p->zzz) {
         clear(&layer);
         draw_z(&layer, 65, 12, 4);
@@ -471,29 +673,43 @@ static void render_pose(const Pose *p, Image *canvas) {
 CatState *cat_create(uint32_t seed) {
     CatState *c = (CatState *)calloc(1, sizeof *c);
     if (!c) return NULL;
+    init_tables();
     c->rng = seed ? seed : 0x9E3779B9u;
-    key_paw(REST_ROW, REST_COL, 0, &c->kpaw_x, &c->kpaw_y);
-    c->kpaw_y += 2.0f;
     c->last_row = REST_ROW;
-    c->last_col = REST_COL;
+    c->last_x = REST_X;
     c->last_key_up = -100.0;
-    c->mouse_tx = c->mouse_x = MOUSE_X;
-    c->mouse_ty = c->mouse_y = MOUSE_Y;
     c->cursor_x = c->cursor_y = 0.5f;
     c->next_blink = 2.0 + frand(c) * 3.0;
+    snap_to_layout(c);
     return c;
 }
 
 void cat_destroy(CatState *cat) { free(cat); }
 
+void cat_set_keyboard(CatState *c, int layout) {
+    int full = layout == CAT_KEYBOARD_FULL;
+    if (full == c->full_keyboard) return;
+    c->full_keyboard = full;
+    snap_to_layout(c);
+}
+
+void cat_set_left_handed(CatState *c, int left_handed) {
+    left_handed = left_handed != 0;
+    if (left_handed == c->left_handed) return;
+    c->left_handed = left_handed;
+    snap_to_layout(c);
+}
+
 void cat_key(CatState *c, int key_id, int down, float x, int row) {
-    int i, col;
-    if (row < 0) row = 0;
-    if (row >= KEY_ROWS) row = KEY_ROWS - 1;
-    col = key_col(x);
+    int i;
+    if (row < CAT_ROW_FUNCTION) row = CAT_ROW_FUNCTION;
+    if (row > CAT_ROW_SPACE) row = CAT_ROW_SPACE;
+    if (x < 0.0f) x = 0.0f;
+    if (x > (float)CAT_KEYBOARD_UNITS) x = (float)CAT_KEYBOARD_UNITS;
     c->last_activity = c->time;
 
     if (down) {
+        Layout L;
         for (i = 0; i < c->held_count; i++)
             if (c->held[i].id == key_id) return; /* auto-repeat */
         if (c->held_count == MAX_HELD) {
@@ -502,9 +718,10 @@ void cat_key(CatState *c, int key_id, int down, float x, int row) {
         }
         c->held[c->held_count].id = key_id;
         c->held[c->held_count].row = row;
-        c->held[c->held_count].col = col;
+        c->held[c->held_count].x = x;
         c->held_count++;
-        key_paw(row, col, 0, &c->kpaw_x, &c->kpaw_y); /* snap: typing should feel instant */
+        L = layout_of(c);
+        key_paw(&L, find_key(L.full, row, x), PAW_PRESS, &c->kpaw_x, &c->kpaw_y); /* typing feels instant */
         return;
     }
 
@@ -513,9 +730,16 @@ void cat_key(CatState *c, int key_id, int down, float x, int row) {
             HeldKey k = c->held[i];
             memmove(c->held + i, c->held + i + 1, sizeof(HeldKey) * (c->held_count - i - 1));
             c->held_count--;
-            c->key_glow[k.row][k.col] = KEY_GLOW;
+            if (c->glow_count == MAX_GLOW) {
+                memmove(c->glow, c->glow + 1, sizeof(Glow) * (MAX_GLOW - 1));
+                c->glow_count--;
+            }
+            c->glow[c->glow_count].row = k.row;
+            c->glow[c->glow_count].x = k.x;
+            c->glow[c->glow_count].left = KEY_GLOW;
+            c->glow_count++;
             c->last_row = k.row;
-            c->last_col = k.col;
+            c->last_x = k.x;
             c->last_key_up = c->time;
             return;
         }
@@ -531,8 +755,6 @@ void cat_mouse_move(CatState *c, float x, float y) {
         c->last_activity = c->time;
     c->cursor_x = x;
     c->cursor_y = y;
-    c->mouse_tx = MOUSE_X + (x - 0.5f) * MOUSE_RANGE_X;
-    c->mouse_ty = MOUSE_Y + (y - 0.5f) * MOUSE_RANGE_Y;
 }
 
 void cat_mouse_button(CatState *c, int button, int down) {
@@ -555,34 +777,41 @@ void cat_look_at(CatState *c, float dx, float dy) {
 }
 
 int cat_tick(CatState *c, double dt) {
-    int i, row, col, changed;
+    int i, n, changed, slot, mode;
     float tx, ty;
+    Layout L = layout_of(c);
     Pose pose;
 
     if (dt < 0.0) dt = 0.0;
     if (dt > 0.25) dt = 0.25;
     c->time += dt;
 
-    for (row = 0; row < KEY_ROWS; row++)
-        for (col = 0; col < KEY_COLS; col++)
-            if (c->key_glow[row][col] > 0.0f) c->key_glow[row][col] -= (float)dt;
+    for (i = 0, n = 0; i < c->glow_count; i++) {
+        c->glow[i].left -= (float)dt;
+        if (c->glow[i].left > 0.0f) c->glow[n++] = c->glow[i];
+    }
+    c->glow_count = n;
     for (i = 0; i < 3; i++)
         if (c->button_glow[i] > 0.0f) c->button_glow[i] -= (float)dt;
     if (c->wheel_timer > 0.0f) c->wheel_timer -= (float)dt;
 
     if (c->held_count > 0) {
         HeldKey *k = &c->held[c->held_count - 1];
-        key_paw(k->row, k->col, 0, &tx, &ty);
+        slot = find_key(L.full, k->row, k->x);
+        mode = PAW_PRESS;
     } else if (c->time - c->last_key_up < HOVER_TIME) {
-        key_paw(c->last_row, c->last_col, 1, &tx, &ty);
+        slot = find_key(L.full, c->last_row, c->last_x);
+        mode = PAW_HOVER;
     } else {
-        key_paw(REST_ROW, REST_COL, 0, &tx, &ty);
-        ty += 2.0f; /* resting on the keys */
+        slot = find_key(L.full, REST_ROW, REST_X);
+        mode = PAW_REST;
     }
+    key_paw(&L, slot, mode, &tx, &ty);
     approach(&c->kpaw_x, tx, dt, 30.0f);
     approach(&c->kpaw_y, ty, dt, 30.0f);
-    approach(&c->mouse_x, c->mouse_tx, dt, 25.0f);
-    approach(&c->mouse_y, c->mouse_ty, dt, 25.0f);
+    mouse_target(c, &L, &tx, &ty);
+    approach(&c->mouse_x, tx, dt, 25.0f);
+    approach(&c->mouse_y, ty, dt, 25.0f);
 
     if (c->time >= c->next_blink) {
         c->blink_until = c->time + 0.13;

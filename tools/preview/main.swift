@@ -91,28 +91,38 @@ func tick(_ cat: OpaquePointer, seconds: Double) {
 func frames() -> [(String, Bitmap)] {
     var result: [(String, Bitmap)] = []
 
-    let idle = cat_create(7)!
-    cat_mouse_move(idle, 0.5, 0.5)
-    tick(idle, seconds: 1)
-    result.append(("idle", render(idle)))
+    // Simple keyboard, right-handed (the defaults): types Q, holds Space.
+    let simple = cat_create(7)!
+    cat_mouse_move(simple, 0.5, 0.5)
+    tick(simple, seconds: 0.5)
+    cat_key(simple, 1, 1, 2.0, Int32(CAT_ROW_TOP))
+    cat_key(simple, 1, 0, 2.0, Int32(CAT_ROW_TOP))
+    cat_key(simple, 2, 1, 7.0, Int32(CAT_ROW_SPACE))
+    tick(simple, seconds: 0.05)
+    result.append(("simple", render(simple)))
 
-    let typing = cat_create(7)!
-    cat_mouse_move(typing, 0.2, 0.3)
-    cat_look_at(typing, -300, 200)
-    tick(typing, seconds: 0.5)
-    cat_key(typing, 1, 1, 0.15, Int32(CAT_ROW_TOP))
-    cat_key(typing, 2, 1, 0.55, Int32(CAT_ROW_HOME))
-    tick(typing, seconds: 0.05)
-    result.append(("typing", render(typing)))
+    // Full keyboard, right-handed: holds F, presses Enter, cursor top-left.
+    let full = cat_create(7)!
+    cat_set_keyboard(full, Int32(CAT_KEYBOARD_FULL))
+    cat_mouse_move(full, 0.1, 0.2)
+    cat_look_at(full, -300, -200)
+    tick(full, seconds: 0.5)
+    cat_key(full, 3, 1, 5.25, Int32(CAT_ROW_HOME))
+    cat_key(full, 4, 1, 13.875, Int32(CAT_ROW_HOME))
+    tick(full, seconds: 0.05)
+    result.append(("full", render(full)))
 
-    let clicking = cat_create(7)!
-    cat_mouse_move(clicking, 0.95, 0.9)
-    cat_look_at(clicking, 400, 300)
-    tick(clicking, seconds: 0.5)
-    cat_mouse_button(clicking, Int32(CAT_BUTTON_LEFT), 1)
-    cat_key(clicking, 3, 1, 0.5, Int32(CAT_ROW_SPACE))
-    tick(clicking, seconds: 0.05)
-    result.append(("clicking", render(clicking)))
+    // Full keyboard, left-handed: left click, Esc, cursor bottom-right.
+    let lefty = cat_create(7)!
+    cat_set_keyboard(lefty, Int32(CAT_KEYBOARD_FULL))
+    cat_set_left_handed(lefty, 1)
+    cat_mouse_move(lefty, 0.95, 0.9)
+    cat_look_at(lefty, 400, 300)
+    tick(lefty, seconds: 0.5)
+    cat_mouse_button(lefty, Int32(CAT_BUTTON_LEFT), 1)
+    cat_key(lefty, 5, 1, 0.75, Int32(CAT_ROW_FUNCTION))
+    tick(lefty, seconds: 0.05)
+    result.append(("left-handed", render(lefty)))
 
     let sleepy = cat_create(7)!
     tick(sleepy, seconds: 32.0)
