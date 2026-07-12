@@ -1,5 +1,8 @@
 import AppKit
 import CatCore
+import os
+
+private let log = Logger(subsystem: "io.github.satans-victory.the-working-cat", category: "keyboard")
 
 /// Listens to the keyboard system-wide with a listen-only event tap.
 /// macOS asks the user for "Input Monitoring" permission the first time.
@@ -18,6 +21,7 @@ final class KeyboardMonitor {
     /// retrying quietly until the user grants it in System Settings.
     func start() {
         if createTap() { return }
+        log.notice("no Input Monitoring permission yet, asking and waiting for it")
         if !CGPreflightListenEventAccess() { CGRequestListenEventAccess() }
         retryTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] timer in
             guard let self else { return timer.invalidate() }
@@ -35,6 +39,7 @@ final class KeyboardMonitor {
     private func createTap() -> Bool {
         if tap != nil { return true }
         guard CGPreflightListenEventAccess() else { return false }
+        defer { log.notice("keyboard tap \(self.tap == nil ? "could not be created" : "is active", privacy: .public)") }
         let types: [CGEventType] = [.keyDown, .keyUp, .flagsChanged]
         let mask = types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }
         guard let tap = CGEvent.tapCreate(

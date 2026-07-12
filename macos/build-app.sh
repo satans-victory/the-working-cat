@@ -25,7 +25,12 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/WorkingCat"
 cp "$SRC/macos/Info.plist" "$APP/Contents/Info.plist"
 cp "$SRC/assets/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
-codesign --force --sign - --timestamp=none "$APP"
+# Ad-hoc signatures change with every build, and macOS ties the Input Monitoring
+# permission to the signature. Pinning the designated requirement to the bundle
+# identifier keeps the permission valid across rebuilds.
+BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")"
+codesign --force --sign - --timestamp=none \
+    --requirements "=designated => identifier \"$BUNDLE_ID\"" "$APP"
 (cd "$STAGE" && ditto -c -k --keepParent WorkingCat.app WorkingCat-macOS.zip)
 
 DIST="${DIST:-$ROOT/dist}"
@@ -37,4 +42,12 @@ echo "Built $DIST/WorkingCat.app and $DIST/WorkingCat-macOS.zip"
 if ! codesign --verify "$DIST/WorkingCat.app" 2>/dev/null; then
     echo "Note: $DIST is on a drive that adds metadata files (exFAT/FAT), which breaks the"
     echo "app's signature seal. Unzip WorkingCat-macOS.zip into /Applications to use it."
+fi
+
+# --install: also put the app into ~/Applications (a stable place for permissions).
+if [[ "${1:-}" == "--install" ]]; then
+    mkdir -p "$HOME/Applications"
+    rm -rf "$HOME/Applications/WorkingCat.app"
+    ditto "$APP" "$HOME/Applications/WorkingCat.app"
+    echo "Installed $HOME/Applications/WorkingCat.app"
 fi
