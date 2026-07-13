@@ -305,8 +305,10 @@ void Tick() {
         }
         RECT window{};
         GetWindowRect(g.hwnd, &window);
-        const float faceX = window.left + (CAT_FACE_X + 0.5f) * g.scale;
-        const float faceY = window.top + static_cast<float>(CAT_FACE_Y * g.scale);
+        float faceInCatX = 0.0f, faceInCatY = 0.0f;
+        cat_face_position(g.cat, &faceInCatX, &faceInCatY);
+        const float faceX = window.left + faceInCatX * g.scale;
+        const float faceY = window.top + faceInCatY * g.scale;
         const float dpiScale = std::max(1u, GetDpiForWindow(g.hwnd)) / 96.0f;
         cat_look_at(g.cat, (cursor.x - faceX) / dpiScale, (cursor.y - faceY) / dpiScale);
     }

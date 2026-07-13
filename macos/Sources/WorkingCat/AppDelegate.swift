@@ -90,8 +90,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             cat_mouse_move(cat, Float((cursor.x - f.minX) / f.width), Float(1 - (cursor.y - f.minY) / f.height))
         }
         let frame = panel.frame
-        let faceX = frame.minX + frame.width * CGFloat(CAT_FACE_X) / CGFloat(CAT_WIDTH)
-        let faceY = frame.maxY - frame.height * CGFloat(CAT_FACE_Y) / CGFloat(CAT_HEIGHT)
+        var face = (x: Float(0), y: Float(0))
+        cat_face_position(cat, &face.x, &face.y)
+        let faceX = frame.minX + frame.width * CGFloat(face.x) / CGFloat(CAT_WIDTH)
+        let faceY = frame.maxY - frame.height * CGFloat(face.y) / CGFloat(CAT_HEIGHT)
         cat_look_at(cat, Float(cursor.x - faceX), Float(faceY - cursor.y))
 
         let buttons = NSEvent.pressedMouseButtons

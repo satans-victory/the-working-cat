@@ -91,36 +91,38 @@ func tick(_ cat: OpaquePointer, seconds: Double) {
 func frames() -> [(String, Bitmap)] {
     var result: [(String, Bitmap)] = []
 
-    // Simple keyboard, right-handed (the defaults): types Q, holds Space.
+    // Simple keyboard, right-handed (the defaults): both paws type (Q and P).
     let simple = cat_create(7)!
     cat_mouse_move(simple, 0.5, 0.5)
     tick(simple, seconds: 0.5)
     cat_key(simple, 1, 1, 2.0, Int32(CAT_ROW_TOP))
-    cat_key(simple, 1, 0, 2.0, Int32(CAT_ROW_TOP))
-    cat_key(simple, 2, 1, 7.0, Int32(CAT_ROW_SPACE))
+    cat_key(simple, 2, 1, 11.0, Int32(CAT_ROW_TOP))
     tick(simple, seconds: 0.05)
     result.append(("simple", render(simple)))
 
-    // Full keyboard, right-handed: holds F, presses Enter, cursor top-left.
+    // Full keyboard, right-handed: the right paw holds the mouse and clicks,
+    // the left paw presses Enter (a right-hand key) for it.
     let full = cat_create(7)!
     cat_set_keyboard(full, Int32(CAT_KEYBOARD_FULL))
+    cat_mouse_move(full, 0.5, 0.5)
+    tick(full, seconds: 0.3)
     cat_mouse_move(full, 0.1, 0.2)
     cat_look_at(full, -300, -200)
-    tick(full, seconds: 0.5)
-    cat_key(full, 3, 1, 5.25, Int32(CAT_ROW_HOME))
+    cat_mouse_button(full, Int32(CAT_BUTTON_LEFT), 1)
+    tick(full, seconds: 0.4)
     cat_key(full, 4, 1, 13.875, Int32(CAT_ROW_HOME))
     tick(full, seconds: 0.05)
     result.append(("full", render(full)))
 
-    // Full keyboard, left-handed: left click, Esc, cursor bottom-right.
+    // Full keyboard, left-handed, typing F and J with both paws.
     let lefty = cat_create(7)!
     cat_set_keyboard(lefty, Int32(CAT_KEYBOARD_FULL))
     cat_set_left_handed(lefty, 1)
-    cat_mouse_move(lefty, 0.95, 0.9)
+    cat_mouse_move(lefty, 0.5, 0.5)
     cat_look_at(lefty, 400, 300)
     tick(lefty, seconds: 0.5)
-    cat_mouse_button(lefty, Int32(CAT_BUTTON_LEFT), 1)
-    cat_key(lefty, 5, 1, 0.75, Int32(CAT_ROW_FUNCTION))
+    cat_key(lefty, 5, 1, 5.25, Int32(CAT_ROW_HOME))
+    cat_key(lefty, 6, 1, 8.25, Int32(CAT_ROW_HOME))
     tick(lefty, seconds: 0.05)
     result.append(("left-handed", render(lefty)))
 

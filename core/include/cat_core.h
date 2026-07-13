@@ -15,12 +15,8 @@ extern "C" {
 #endif
 
 /* Size of the rendered picture in "cat pixels". Apps scale it up (nearest). */
-#define CAT_WIDTH 80
+#define CAT_WIDTH 88
 #define CAT_HEIGHT 60
-
-/* Where the cat's face is on the picture, for cat_look_at(). */
-#define CAT_FACE_X 40
-#define CAT_FACE_Y 17
 
 /* Size of the square head-only picture used for app icons. */
 #define CAT_ICON_SIZE 32
@@ -84,6 +80,9 @@ void cat_mouse_button(CatState *cat, int button, int down);
 
 /* Scroll by `notches` wheel steps (sign does not matter). */
 void cat_scroll(CatState *cat, float notches);
+
+/* Where the cat's face is on the picture (in picture pixels), for cat_look_at(). */
+void cat_face_position(const CatState *cat, float *x, float *y);
 
 /* Where the cursor is relative to the cat's face, in screen points (+y is down). */
 void cat_look_at(CatState *cat, float dx, float dy);
