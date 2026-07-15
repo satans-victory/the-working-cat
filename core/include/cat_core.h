@@ -87,6 +87,13 @@ void cat_face_position(const CatState *cat, float *x, float *y);
 /* Where the cursor is relative to the cat's face, in screen points (+y is down). */
 void cat_look_at(CatState *cat, float dx, float dy);
 
+/* Is (x, y), in picture pixels, on the top of the cat's head? Platforms pet the
+   cat when the user presses there, and drag the window otherwise. */
+int cat_head_hit(const CatState *cat, float x, float y);
+
+/* The user started (1) or stopped (0) petting the cat: it closes its eyes and smiles. */
+void cat_pet(CatState *cat, int on);
+
 /* Advance the animation by `dt` seconds. Returns 1 if the picture changed. */
 int cat_tick(CatState *cat, double dt);
 

@@ -26,6 +26,7 @@ final class CatView: NSView {
     private let cat: OpaquePointer
     private var pixels = [UInt8](repeating: 0, count: Int(CAT_WIDTH * CAT_HEIGHT * 4))
     private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+    private var petting = false
     var menuProvider: (() -> NSMenu)?
 
     init(cat: OpaquePointer) {
@@ -56,8 +57,24 @@ final class CatView: NSView {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
+    /// Pressing on the top of the head pets the cat; pressing anywhere else drags it.
     override func mouseDown(with event: NSEvent) {
-        window?.performDrag(with: event)
+        let point = convert(event.locationInWindow, from: nil)
+        let x = Float(point.x / bounds.width) * Float(CAT_WIDTH)
+        let y = Float((bounds.height - point.y) / bounds.height) * Float(CAT_HEIGHT)
+        if cat_head_hit(cat, x, y) != 0 {
+            petting = true
+            cat_pet(cat, 1)
+        } else {
+            window?.performDrag(with: event)
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if petting {
+            petting = false
+            cat_pet(cat, 0)
+        }
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {

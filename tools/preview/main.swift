@@ -126,6 +126,13 @@ func frames() -> [(String, Bitmap)] {
     tick(lefty, seconds: 0.05)
     result.append(("left-handed", render(lefty)))
 
+    let petted = cat_create(7)!
+    cat_mouse_move(petted, 0.5, 0.5)
+    tick(petted, seconds: 0.5)
+    cat_pet(petted, 1)
+    tick(petted, seconds: 0.1)
+    result.append(("petted", render(petted)))
+
     let sleepy = cat_create(7)!
     tick(sleepy, seconds: 32.0)
     result.append(("sleeping", render(sleepy)))
@@ -136,12 +143,13 @@ func frames() -> [(String, Bitmap)] {
 func writeFrames(to dir: URL, scale: Int = 6) throws {
     let shots = frames()
     let w = Int(CAT_WIDTH) * scale, h = Int(CAT_HEIGHT) * scale, gap = 4 * scale
-    var sheet = Bitmap(width: w * 2 + gap * 3, height: h * 2 + gap * 3)
+    let columns = 2, rows = (shots.count + columns - 1) / columns
+    var sheet = Bitmap(width: w * columns + gap * (columns + 1), height: h * rows + gap * (rows + 1))
     sheet.fill(0x2E, 0x34, 0x40)
     for (i, (name, bmp)) in shots.enumerated() {
         let big = bmp.resized(w, h)
         try big.writePNG(to: dir.appendingPathComponent("\(name).png"))
-        sheet.draw(big, at: gap + (i % 2) * (w + gap), gap + (i / 2) * (h + gap))
+        sheet.draw(big, at: gap + (i % columns) * (w + gap), gap + (i / columns) * (h + gap))
     }
     try sheet.writePNG(to: dir.appendingPathComponent("preview.png"))
 }

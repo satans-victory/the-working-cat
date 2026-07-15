@@ -75,8 +75,9 @@ static const float HOME_X[2] = {9.25f, 4.25f};
 #define MOUSE_HOLD 1.5      /* seconds a paw keeps the mouse after it stops */
 #define GRIP_DISTANCE 3.0f  /* the mouse moves once the paw is this close to it */
 #define SLEEP_AFTER 30.0    /* seconds without input before the cat dozes off */
+#define PET_AFTERGLOW 0.6   /* seconds the cat keeps smiling after being petted */
 
-enum { EYES_OPEN, EYES_BLINK, EYES_SLEEP };
+enum { EYES_OPEN, EYES_BLINK, EYES_SLEEP, EYES_HAPPY };
 enum { PAW_PRESS, PAW_HOVER, PAW_REST };
 
 typedef struct {
@@ -132,6 +133,7 @@ typedef struct {
     int buttons;                  /* bit CAT_BUTTON_* */
     int wheel;                    /* 0 idle, 1 or 2 rolling */
     int eyes, look_x, look_y;
+    int smile;                    /* being petted */
     int tail;
     int zzz;                      /* 0 awake, else number of Z's */
 } Pose;
@@ -160,6 +162,8 @@ struct CatState {
     int look_x, look_y;
     double next_blink, blink_until;
     double last_activity;
+    int petting;
+    double pet_until;
 
     Pose last_pose;
 };
@@ -328,6 +332,10 @@ static void draw_eye(Image *im, int x, int y, int state) {
         put(im, x + 1, y + 2, C_SHINE);
     } else if (state == EYES_BLINK) {
         fill_rect(im, x, y + 3, x + 3, y + 3, C_EYE);
+    } else if (state == EYES_HAPPY) { /* ^ ^ */
+        put(im, x, y + 3, C_EYE);
+        fill_rect(im, x + 1, y + 2, x + 2, y + 2, C_EYE);
+        put(im, x + 3, y + 3, C_EYE);
     } else {
         put(im, x, y + 2, C_EYE);
         fill_rect(im, x + 1, y + 3, x + 2, y + 3, C_EYE);
@@ -335,7 +343,7 @@ static void draw_eye(Image *im, int x, int y, int state) {
     }
 }
 
-static void draw_head(Image *dst, Image *layer, int eyes, int look_x, int look_y, int whiskers) {
+static void draw_head(Image *dst, Image *layer, int eyes, int look_x, int look_y, int smile, int whiskers) {
     clear(layer);
     fill_ellipse(layer, 40.0f, 17.0f, 15.0f, 11.6f, C_FUR);
     fill_triangle(layer, 25.0f, 13.0f, 28.0f, 1.5f, 37.0f, 8.0f, C_FUR);
@@ -357,16 +365,26 @@ static void draw_head(Image *dst, Image *layer, int eyes, int look_x, int look_y
 
     /* muzzle, blush, nose, mouth */
     fill_ellipse(dst, 40.0f, 22.6f, 5.6f, 3.6f, C_WHITE);
-    fill_rect(dst, 29, 21, 30, 21, C_PINK);
-    fill_rect(dst, 49, 21, 50, 21, C_PINK);
+    fill_rect(dst, smile ? 28 : 29, 21, 30, 21, C_PINK);
+    fill_rect(dst, 49, 21, smile ? 51 : 50, 21, C_PINK);
     fill_rect(dst, 38, 20, 41, 20, C_PINK);
     fill_rect(dst, 39, 21, 40, 21, C_PINK);
-    put(dst, 36, 22, C_OUT);
-    put(dst, 39, 22, C_OUT);
-    put(dst, 40, 22, C_OUT);
-    put(dst, 43, 22, C_OUT);
-    fill_rect(dst, 37, 23, 38, 23, C_OUT);
-    fill_rect(dst, 41, 23, 42, 23, C_OUT);
+    if (smile) { /* open happy mouth with a tongue */
+        fill_rect(dst, 37, 22, 42, 22, C_OUT);
+        put(dst, 37, 23, C_OUT);
+        put(dst, 38, 23, C_EYE);
+        fill_rect(dst, 39, 23, 40, 23, C_PINK);
+        put(dst, 41, 23, C_EYE);
+        put(dst, 42, 23, C_OUT);
+        fill_rect(dst, 38, 24, 41, 24, C_OUT);
+    } else { /* :3 */
+        put(dst, 36, 22, C_OUT);
+        put(dst, 39, 22, C_OUT);
+        put(dst, 40, 22, C_OUT);
+        put(dst, 43, 22, C_OUT);
+        fill_rect(dst, 37, 23, 38, 23, C_OUT);
+        fill_rect(dst, 41, 23, 42, 23, C_OUT);
+    }
 
     draw_eye(dst, 31 + look_x, 14 + look_y, eyes);
     draw_eye(dst, 45 + look_x, 14 + look_y, eyes);
@@ -637,8 +655,10 @@ static void approach(float *value, float target, double dt, float speed) {
 
 static int sleeping(const CatState *c) { return c->time - c->last_activity > SLEEP_AFTER; }
 
+static int petted(const CatState *c) { return c->petting || c->time < c->pet_until; }
+
 static int mouse_mode(const CatState *c) {
-    return !sleeping(c) && (c->time < c->mouse_until || c->buttons[0] || c->buttons[1] || c->buttons[2]);
+    return !sleeping(c) && !c->petting && (c->time < c->mouse_until || c->buttons[0] || c->buttons[1] || c->buttons[2]);
 }
 
 /* The cat copies the user from its own side of the desk: moving the cursor to
@@ -723,6 +743,11 @@ static void make_pose(const CatState *c, Pose *p) {
         if (c->buttons[i] || c->button_glow[i] > 0.0f) p->buttons |= 1 << i;
     if (c->wheel_timer > 0.0f) p->wheel = 1 + ((int)c->wheel_travel & 1);
     p->eyes = asleep ? EYES_SLEEP : (c->time < c->blink_until ? EYES_BLINK : EYES_OPEN);
+    if (petted(c)) {
+        p->eyes = EYES_HAPPY;
+        p->smile = 1;
+        p->buttons = 0; /* the click that pets the cat is not the cat's click */
+    }
     if (!asleep) {
         p->look_x = c->look_x;
         p->look_y = c->look_y;
@@ -741,7 +766,7 @@ static void render_pose(const Pose *p, Image *canvas) {
     origin(canvas, &layer, L.cat_ox, 0);
     draw_tail(canvas, &layer, p->tail);
     draw_body(canvas, &layer);
-    draw_head(canvas, &layer, p->eyes, p->look_x, p->look_y, 1);
+    draw_head(canvas, &layer, p->eyes, p->look_x, p->look_y, p->smile, 1);
 
     origin(canvas, &layer, 0, 0);
     draw_desk(canvas, &layer);
@@ -793,6 +818,41 @@ void cat_set_left_handed(CatState *c, int left_handed) {
     if (left_handed == c->left_handed) return;
     c->left_handed = left_handed;
     snap_to_layout(c);
+}
+
+static int in_ellipse(float x, float y, float cx, float cy, float rx, float ry) {
+    float dx = (x - cx) / rx, dy = (y - cy) / ry;
+    return dx * dx + dy * dy <= 1.0f;
+}
+
+static int in_triangle(float x, float y, float ax, float ay, float bx, float by, float cx, float cy) {
+    float e0 = edge(ax, ay, bx, by, x, y), e1 = edge(bx, by, cx, cy, x, y), e2 = edge(cx, cy, ax, ay, x, y);
+    return (e0 >= 0 && e1 >= 0 && e2 >= 0) || (e0 <= 0 && e1 <= 0 && e2 <= 0);
+}
+
+int cat_head_hit(const CatState *c, float x, float y) {
+    Layout L = layout_of(c);
+    x -= (float)L.cat_ox; /* to cat coordinates */
+    if (in_triangle(x, y, 25.0f, 13.0f, 28.0f, 1.5f, 37.0f, 8.0f)) return 1;
+    if (in_triangle(x, y, 55.0f, 13.0f, 52.0f, 1.5f, 43.0f, 8.0f)) return 1;
+    return y < 14.0f && in_ellipse(x, y, 40.0f, 17.0f, 15.5f, 12.1f);
+}
+
+void cat_pet(CatState *c, int on) {
+    on = on != 0;
+    if (on == c->petting) return;
+    c->petting = on;
+    c->last_activity = c->time;
+    if (on) {
+        int i;
+        c->mouse_until = -100.0;
+        for (i = 0; i < 3; i++) {
+            c->buttons[i] = 0;
+            c->button_glow[i] = 0.0f;
+        }
+    } else {
+        c->pet_until = c->time + PET_AFTERGLOW;
+    }
 }
 
 void cat_face_position(const CatState *c, float *x, float *y) {
@@ -859,7 +919,7 @@ void cat_mouse_move(CatState *c, float x, float y) {
     if (y > 1.0f) y = 1.0f;
     if (c->has_cursor && (fabsf(x - c->cursor_x) > 0.002f || fabsf(y - c->cursor_y) > 0.002f)) {
         c->last_activity = c->time;
-        c->mouse_until = c->time + MOUSE_HOLD;
+        if (!c->petting) c->mouse_until = c->time + MOUSE_HOLD; /* stroking the cat is not mousing */
     }
     c->has_cursor = 1;
     c->cursor_x = x;
@@ -867,7 +927,7 @@ void cat_mouse_move(CatState *c, float x, float y) {
 }
 
 void cat_mouse_button(CatState *c, int button, int down) {
-    if (button < 0 || button > 2) return;
+    if (button < 0 || button > 2 || c->petting) return;
     c->last_activity = c->time;
     c->mouse_until = c->time + MOUSE_HOLD;
     if (!down && c->buttons[button]) c->button_glow[button] = BUTTON_GLOW;
@@ -958,7 +1018,7 @@ void cat_render_icon(uint8_t *rgba) {
     int y;
     origin(&canvas, &layer, 0, 0);
     clear(&canvas);
-    draw_head(&canvas, &layer, EYES_OPEN, 0, 0, 0);
+    draw_head(&canvas, &layer, EYES_OPEN, 0, 0, 0, 0);
     /* the head with its outline spans x 24..55, y 0..29 */
     memset(rgba, 0, CAT_ICON_SIZE * CAT_ICON_SIZE * 4);
     for (y = 0; y < 30; y++)

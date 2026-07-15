@@ -68,6 +68,7 @@ struct App {
     bool fullKeyboard = false;
 
     bool dragging = false;
+    bool petting = false;
     POINT dragOffset{};
 
     std::vector<uint8_t> pixels = std::vector<uint8_t>(CAT_WIDTH * CAT_HEIGHT * 4);
@@ -441,11 +442,19 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         return 0;
     case WM_MOUSEACTIVATE:
         return MA_NOACTIVATE; // never steal focus from the user's app
-    case WM_LBUTTONDOWN: {
+    case WM_LBUTTONDOWN: { // pressing on the top of the head pets the cat, anywhere else drags it
         POINT cursor{};
         RECT r{};
         GetCursorPos(&cursor);
         GetWindowRect(hwnd, &r);
+        const float catX = static_cast<float>(cursor.x - r.left) / g.scale;
+        const float catY = static_cast<float>(cursor.y - r.top) / g.scale;
+        if (cat_head_hit(g.cat, catX, catY)) {
+            g.petting = true;
+            cat_pet(g.cat, 1);
+            SetCapture(hwnd);
+            return 0;
+        }
         g.dragOffset = POINT{cursor.x - r.left, cursor.y - r.top};
         g.dragging = true;
         SetCapture(hwnd);
@@ -460,6 +469,11 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         }
         return 0;
     case WM_LBUTTONUP:
+        if (g.petting) {
+            g.petting = false;
+            cat_pet(g.cat, 0);
+            ReleaseCapture();
+        }
         if (g.dragging) {
             g.dragging = false;
             ReleaseCapture();
@@ -468,6 +482,10 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         return 0;
     case WM_CAPTURECHANGED:
         g.dragging = false;
+        if (g.petting) {
+            g.petting = false;
+            cat_pet(g.cat, 0);
+        }
         return 0;
     case WM_RBUTTONUP:
         ShowMenu();
