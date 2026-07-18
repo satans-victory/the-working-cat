@@ -16,7 +16,7 @@ extern "C" {
 
 /* Size of the rendered picture in "cat pixels". Apps scale it up (nearest). */
 #define CAT_WIDTH 88
-#define CAT_HEIGHT 60
+#define CAT_HEIGHT 76
 
 /* Size of the square head-only picture used for app icons. */
 #define CAT_ICON_SIZE 32
@@ -71,6 +71,19 @@ void cat_set_left_handed(CatState *cat, int left_handed);
  *   row:    one of CAT_ROW_*.
  */
 void cat_key(CatState *cat, int key_id, int down, float x, int row);
+
+/*
+ * Same as cat_key(), with the name to show in the key bubble (NULL: the core
+ * names the key from its layout). Names may use A-Z 0-9 ` - = [ ] \ ; ' , . / * +
+ * and "\1".."\4" for the left, up, down and right arrows; up to 7 characters.
+ */
+void cat_key_named(CatState *cat, int key_id, int down, float x, int row, const char *label);
+
+/* Show (1, default) or hide (0) the bubbles with the names of pressed keys. */
+void cat_set_bubbles(CatState *cat, int on);
+
+/* Name modifier keys the Windows way (Ctrl, Win, Alt, Backspace) in key bubbles. */
+void cat_set_pc_labels(CatState *cat, int on);
 
 /* Cursor position on its screen, 0..1, (0, 0) = top-left corner. */
 void cat_mouse_move(CatState *cat, float x, float y);

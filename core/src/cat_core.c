@@ -43,6 +43,7 @@
 /* The cat is drawn around x = 40 ("cat coordinates") and shifted so that it sits
    right behind its keyboard. Its right shoulder is on the viewer's left. */
 #define CAT_CENTER_X 40
+#define TOP 16 /* free rows above the scene for the key bubbles */
 #define CAT_RIGHT_SHOULDER_X 29.5f
 #define CAT_LEFT_SHOULDER_X 50.5f
 #define SHOULDER_Y 30.5f
@@ -76,6 +77,10 @@ static const float HOME_X[2] = {9.25f, 4.25f};
 #define GRIP_DISTANCE 3.0f  /* the mouse moves once the paw is this close to it */
 #define SLEEP_AFTER 30.0    /* seconds without input before the cat dozes off */
 #define PET_AFTERGLOW 0.6   /* seconds the cat keeps smiling after being petted */
+#define MAX_BUBBLES 8
+#define BUBBLE_LABEL 8      /* longest label + 1 */
+#define BUBBLE_LIFE 1.5     /* seconds a key bubble stays */
+#define BUBBLE_FADE 0.4     /* ... the last of which it fades out */
 
 enum { EYES_OPEN, EYES_BLINK, EYES_SLEEP, EYES_HAPPY };
 enum { PAW_PRESS, PAW_HOVER, PAW_REST };
@@ -92,6 +97,7 @@ typedef struct {
     float u0, u1; /* span in key units (full layout) */
     int half;     /* 0 whole key, 1 upper half, 2 lower half (up/down arrows) */
     Rect local;
+    const char *label, *pc_label; /* names for key bubbles (full layout) */
 } Key;
 
 static Key simple_keys[MAX_KEYS], full_keys[MAX_KEYS];
@@ -124,6 +130,17 @@ typedef struct {
     double last_up;
 } Paw;
 
+typedef struct {
+    char label[BUBBLE_LABEL];
+    double born;
+} Bubble;
+
+typedef struct {
+    char label[BUBBLE_LABEL];
+    int alpha; /* 1..8 */
+    int pop;   /* just appeared */
+} PoseBubble;
+
 /* Everything that affects the picture, in whole pixels / discrete states. */
 typedef struct {
     int left_handed, full;
@@ -136,6 +153,8 @@ typedef struct {
     int smile;                    /* being petted */
     int tail;
     int zzz;                      /* 0 awake, else number of Z's */
+    PoseBubble bubbles[MAX_BUBBLES];
+    int bubble_count;
 } Pose;
 
 struct CatState {
@@ -164,6 +183,10 @@ struct CatState {
     double last_activity;
     int petting;
     double pet_until;
+
+    Bubble bubbles[MAX_BUBBLES];
+    int bubble_count;
+    int bubbles_on, pc_labels;
 
     Pose last_pose;
 };
@@ -279,23 +302,43 @@ static void draw_line(Image *im, int x0, int y0, int x1, int y1, uint32_t c) {
     }
 }
 
-/* Put `layer` onto `dst`, adding a 1px outline around its opaque pixels. */
-static void composite(Image *dst, const Image *layer, uint32_t outline) {
+/* Straight-alpha "over": put colour (r, g, b) with opacity a onto pixel p. */
+static void blend(uint8_t *p, int r, int g, int b, int a) {
+    int da = p[3], oa;
+    if (a >= 255 || da == 0) {
+        p[0] = (uint8_t)r;
+        p[1] = (uint8_t)g;
+        p[2] = (uint8_t)b;
+        p[3] = (uint8_t)(a >= 255 ? 255 : a);
+        return;
+    }
+    oa = a + da * (255 - a) / 255;
+    p[0] = (uint8_t)((r * a + p[0] * da * (255 - a) / 255) / oa);
+    p[1] = (uint8_t)((g * a + p[1] * da * (255 - a) / 255) / oa);
+    p[2] = (uint8_t)((b * a + p[2] * da * (255 - a) / 255) / oa);
+    p[3] = (uint8_t)oa;
+}
+
+/* Put `layer` onto `dst` with opacity `alpha` (0..255), adding a 1px outline
+   around its opaque pixels. */
+static void composite_alpha(Image *dst, const Image *layer, uint32_t outline, int alpha) {
     int x, y;
     for (y = 0; y < H; y++) {
         for (x = 0; x < W; x++) {
+            uint8_t *p = dst->px + (y * W + x) * 4;
             if (opaque(layer, x, y)) {
-                memcpy(dst->px + (y * W + x) * 4, layer->px + (y * W + x) * 4, 4);
+                const uint8_t *q = layer->px + (y * W + x) * 4;
+                blend(p, q[0], q[1], q[2], alpha);
             } else if (opaque(layer, x - 1, y) || opaque(layer, x + 1, y) ||
                        opaque(layer, x, y - 1) || opaque(layer, x, y + 1)) {
-                uint8_t *p = dst->px + (y * W + x) * 4;
-                p[0] = (uint8_t)(outline >> 16);
-                p[1] = (uint8_t)(outline >> 8);
-                p[2] = (uint8_t)outline;
-                p[3] = 255;
+                blend(p, (int)(outline >> 16) & 255, (int)(outline >> 8) & 255, (int)outline & 255, alpha);
             }
         }
     }
+}
+
+static void composite(Image *dst, const Image *layer, uint32_t outline) {
+    composite_alpha(dst, layer, outline, 255);
 }
 
 /* ---------------------------------------------------------------- scene parts */
@@ -413,6 +456,75 @@ static void draw_desk(Image *dst, Image *layer) {
     fill_rect(dst, 72, 54, 77, 54, C_GRAIN);
 }
 
+/* ---------------------------------------------------------------- tiny font */
+
+/* 3x5 glyphs, rows top to bottom. */
+static const struct {
+    char c;
+    const char *rows;
+} FONT[] = {
+    {'A', ".#.#.#####.##.#"}, {'B', "##.#.###.#.###."}, {'C', ".###..#..#...##"},
+    {'D', "##.#.##.##.###."}, {'E', "####..##.#..###"}, {'F', "####..##.#..#.."},
+    {'G', ".###..#.##.#.##"}, {'H', "#.##.#####.##.#"}, {'I', "###.#..#..#.###"},
+    {'J', "..#..#..##.#.#."}, {'K', "#.##.###.#.##.#"}, {'L', "#..#..#..#..###"},
+    {'M', "#.########.##.#"}, {'N', "##.#.##.##.##.#"}, {'O', ".#.#.##.##.#.#."},
+    {'P', "##.#.###.#..#.."}, {'Q', ".#.#.##.###..##"}, {'R', "##.#.###.#.##.#"},
+    {'S', ".###...#...###."}, {'T', "###.#..#..#..#."}, {'U', "#.##.##.##.####"},
+    {'V', "#.##.##.##.#.#."}, {'W', "#.##.########.#"}, {'X', "#.##.#.#.#.##.#"},
+    {'Y', "#.##.#.#..#..#."}, {'Z', "###..#.#.#..###"}, {'0', "####.##.##.####"},
+    {'1', ".#.##..#..#.###"}, {'2', "##...#.#.#..###"}, {'3', "##...#.#...###."},
+    {'4', "#.##.####..#..#"}, {'5', "####..##...###."}, {'6', ".###..####.####"},
+    {'7', "###..#.#..#..#."}, {'8', "####.#####.####"}, {'9', "####.####..###."},
+    {'`', "#...#.........."}, {'-', "......###......"}, {'=', "...###...###..."},
+    {'[', "##.#..#..#..##."}, {']', ".##..#..#..#.##"}, {'\\', "#..#...#...#..#"},
+    {';', "....#.....#.#.."}, {'\'', ".#..#.........."}, {',', "..........#.#.."},
+    {'.', ".............#."}, {'/', "..#..#.#.#..#.."}, {'*', "...#.#.#.#.#..."},
+    {'+', "....#.###.#...."}, {'\1', "..#.#####.##..#"}, {'\2', ".#.###.#..#..#."},
+    {'\3', ".#..#..#.###.#."}, {'\4', "#..##.#####.#.."},
+};
+
+static const char *glyph(char c) {
+    size_t i;
+    for (i = 0; i < sizeof FONT / sizeof FONT[0]; i++)
+        if (FONT[i].c == c) return FONT[i].rows;
+    return NULL;
+}
+
+static int text_width(const char *text) {
+    int n = (int)strlen(text);
+    return n > 0 ? n * 4 - 1 : 0;
+}
+
+static void draw_text(Image *im, int x, int y, const char *text, uint32_t c) {
+    for (; *text; text++, x += 4) {
+        const char *rows = glyph(*text);
+        int i;
+        if (!rows) continue;
+        for (i = 0; i < 15 && rows[i]; i++)
+            if (rows[i] == '#') put(im, x + i % 3, y + i / 3, c);
+    }
+}
+
+/* Key bubbles: a row of little clouds above the cat, the newest on the right. */
+static void draw_bubbles(Image *canvas, Image *layer, const Pose *p, int right) {
+    int i;
+    for (i = p->bubble_count - 1; i >= 0; i--) {
+        const PoseBubble *b = &p->bubbles[i];
+        int x1 = right, x0 = right - text_width(b->label) - 3;
+        int y0 = 3 + b->pop, y1 = y0 + 8;
+        if (x0 < 1) break;
+        clear(layer);
+        fill_rect(layer, x0, y0, x1, y1, C_WHITE);
+        erase(layer, x0, y0);
+        erase(layer, x1, y0);
+        erase(layer, x0, y1);
+        erase(layer, x1, y1);
+        draw_text(layer, x0 + 2, y0 + 2, b->label, C_OUT);
+        composite_alpha(canvas, layer, C_OUT, b->alpha * 255 / 8);
+        right = x0 - 3;
+    }
+}
+
 /* ---------------------------------------------------------------- keyboard layouts */
 
 static int round3(float u) { return (int)floorf(u * 3.0f + 0.5f); }
@@ -431,7 +543,15 @@ static void add_key(Key *keys, int *count, int row, float u0, float u1, int half
 }
 
 /* Full layout: a 15-unit laptop keyboard, 3 pixels per unit (2 key + 1 gap). */
-static void add_full_row(int row, const float *widths, int n, int y0, int y1) {
+static void label_last(const char *label, const char *pc_label) {
+    full_keys[full_count - 1].label = label;
+    full_keys[full_count - 1].pc_label = pc_label;
+}
+
+/* Labels may use A-Z 0-9 ` - = [ ] \ ; ' , . / * + and \1 \2 \3 \4 for the
+   left, up, down and right arrows. pc_labels: Windows names where they differ. */
+static void add_full_row(int row, const float *widths, int n, int y0, int y1,
+                         const char *const *labels, const char *const *pc_labels) {
     float u = 0.0f;
     int i;
     for (i = 0; i < n; i++) {
@@ -439,9 +559,12 @@ static void add_full_row(int row, const float *widths, int n, int y0, int y1) {
         int x0 = round3(u), x1 = round3(u1) - 2;
         if (row == CAT_ROW_SPACE && i == 8) { /* up and down arrows share a cell */
             add_key(full_keys, &full_count, row, u, u1, 1, x0, y0, x1, y0);
+            label_last("\2", NULL);
             add_key(full_keys, &full_count, row, u, u1, 2, x0, y1, x1, y1);
+            label_last("\3", NULL);
         } else {
             add_key(full_keys, &full_count, row, u, u1, 0, x0, y0, x1, y1);
+            label_last(labels[i], pc_labels ? pc_labels[i] : NULL);
         }
         u = u1;
     }
@@ -456,16 +579,32 @@ static void init_tables(void) {
     static const float bottom_row[] = {2.25f, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.75f};
     static const float space_row[] = {1, 1, 1, 1.25f, 5.5f, 1.25f, 1, 1, 1, 1};
     static const int shift[4] = {0, 1, 2, 0}; /* staggered like a real keyboard */
+    static const char *const f_names[] = {"ESC", "F1", "F2", "F3", "F4", "F5", "F6", "F7",
+                                          "F8", "F9", "F10", "F11", "F12", "PWR"};
+    static const char *const num_names[] = {"`", "1", "2", "3", "4", "5", "6", "7",
+                                            "8", "9", "0", "-", "=", "DEL"};
+    static const char *const num_pc[] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+                                         NULL, NULL, NULL, NULL, NULL, "BKSP"};
+    static const char *const top_names[] = {"TAB", "Q", "W", "E", "R", "T", "Y", "U",
+                                            "I", "O", "P", "[", "]", "\\"};
+    static const char *const home_names[] = {"CAPS", "A", "S", "D", "F", "G", "H",
+                                             "J", "K", "L", ";", "'", "ENTER"};
+    static const char *const bottom_names[] = {"SHIFT", "Z", "X", "C", "V", "B",
+                                               "N", "M", ",", ".", "/", "SHIFT"};
+    static const char *const space_names[] = {"FN", "CTRL", "OPT", "CMD", "SPACE",
+                                              "CMD", "OPT", "\1", NULL, "\4"};
+    static const char *const space_pc[] = {NULL, NULL, "WIN", "ALT", NULL,
+                                           "ALT", "CTRL", NULL, NULL, NULL};
     int row, col;
     if (done) return;
     done = 1;
 
-    add_full_row(CAT_ROW_FUNCTION, f_row, 14, 0, 0);
-    add_full_row(CAT_ROW_NUMBER, num_row, 14, 1, 2);
-    add_full_row(CAT_ROW_TOP, top_row, 14, 3, 4);
-    add_full_row(CAT_ROW_HOME, home_row, 13, 5, 6);
-    add_full_row(CAT_ROW_BOTTOM, bottom_row, 12, 7, 8);
-    add_full_row(CAT_ROW_SPACE, space_row, 10, 9, 10);
+    add_full_row(CAT_ROW_FUNCTION, f_row, 14, 0, 0, f_names, NULL);
+    add_full_row(CAT_ROW_NUMBER, num_row, 14, 1, 2, num_names, num_pc);
+    add_full_row(CAT_ROW_TOP, top_row, 14, 3, 4, top_names, NULL);
+    add_full_row(CAT_ROW_HOME, home_row, 13, 5, 6, home_names, NULL);
+    add_full_row(CAT_ROW_BOTTOM, bottom_row, 12, 7, 8, bottom_names, NULL);
+    add_full_row(CAT_ROW_SPACE, space_row, 10, 9, 10, space_names, space_pc);
 
     /* Simple layout: 7 big keys per row, three rows and a space row. */
     for (row = 0; row < 3; row++)
@@ -743,6 +882,13 @@ static void make_pose(const CatState *c, Pose *p) {
         if (c->buttons[i] || c->button_glow[i] > 0.0f) p->buttons |= 1 << i;
     if (c->wheel_timer > 0.0f) p->wheel = 1 + ((int)c->wheel_travel & 1);
     p->eyes = asleep ? EYES_SLEEP : (c->time < c->blink_until ? EYES_BLINK : EYES_OPEN);
+    for (i = 0; i < c->bubble_count; i++) {
+        double age = c->time - c->bubbles[i].born, left = BUBBLE_LIFE - age;
+        PoseBubble *b = &p->bubbles[p->bubble_count++];
+        memcpy(b->label, c->bubbles[i].label, BUBBLE_LABEL);
+        b->alpha = left >= BUBBLE_FADE ? 8 : 1 + (int)(left / BUBBLE_FADE * 7.0);
+        b->pop = age < 0.06;
+    }
     if (petted(c)) {
         p->eyes = EYES_HAPPY;
         p->smile = 1;
@@ -763,25 +909,49 @@ static void render_pose(const Pose *p, Image *canvas) {
     Layout L = make_layout(p->left_handed, p->full);
     clear(canvas);
 
-    origin(canvas, &layer, L.cat_ox, 0);
+    origin(canvas, &layer, L.cat_ox, TOP);
     draw_tail(canvas, &layer, p->tail);
     draw_body(canvas, &layer);
     draw_head(canvas, &layer, p->eyes, p->look_x, p->look_y, p->smile, 1);
 
-    origin(canvas, &layer, 0, 0);
+    origin(canvas, &layer, 0, TOP);
     draw_desk(canvas, &layer);
     draw_keyboard(canvas, &layer, &L, p->keys);
     draw_mouse(canvas, &layer, &L, p);
     for (i = 0; i < 2; i++) draw_arm(canvas, &layer, L.shoulder_x[i], SHOULDER_Y, p->paw_x[i], p->paw_y[i]);
 
     if (p->zzz) {
-        origin(canvas, &layer, L.cat_ox, 0);
+        origin(canvas, &layer, L.cat_ox, TOP);
         clear(&layer);
         draw_z(&layer, 60, 12, 4);
         if (p->zzz >= 2) draw_z(&layer, 64, 6, 4);
         if (p->zzz >= 3) draw_z(&layer, 68, 0, 5);
         composite(canvas, &layer, C_OUT);
     }
+
+    if (p->bubble_count) {
+        int right = CAT_CENTER_X + L.cat_ox + 26;
+        origin(canvas, &layer, 0, 0);
+        draw_bubbles(canvas, &layer, p, right > W - 3 ? W - 3 : right);
+    }
+}
+
+static void spawn_bubble(CatState *c, int row, float x, const char *label) {
+    Bubble *b;
+    if (!c->bubbles_on) return;
+    if (!label) {
+        const Key *k = &full_keys[find_key(1, row, x)];
+        label = c->pc_labels && k->pc_label ? k->pc_label : k->label;
+    }
+    if (!label || !*label) return;
+    if (c->bubble_count == MAX_BUBBLES) {
+        memmove(c->bubbles, c->bubbles + 1, sizeof(Bubble) * (MAX_BUBBLES - 1));
+        c->bubble_count--;
+    }
+    b = &c->bubbles[c->bubble_count++];
+    memset(b->label, 0, BUBBLE_LABEL);
+    strncpy(b->label, label, BUBBLE_LABEL - 1);
+    b->born = c->time;
 }
 
 /* ---------------------------------------------------------------- public API */
@@ -798,6 +968,7 @@ CatState *cat_create(uint32_t seed) {
         c->paws[i].last_up = -100.0;
     }
     c->mouse_until = -100.0;
+    c->bubbles_on = 1;
     c->cursor_x = c->cursor_y = 0.5f;
     c->next_blink = 2.0 + frand(c) * 3.0;
     snap_to_layout(c);
@@ -833,6 +1004,7 @@ static int in_triangle(float x, float y, float ax, float ay, float bx, float by,
 int cat_head_hit(const CatState *c, float x, float y) {
     Layout L = layout_of(c);
     x -= (float)L.cat_ox; /* to cat coordinates */
+    y -= (float)TOP;
     if (in_triangle(x, y, 25.0f, 13.0f, 28.0f, 1.5f, 37.0f, 8.0f)) return 1;
     if (in_triangle(x, y, 55.0f, 13.0f, 52.0f, 1.5f, 43.0f, 8.0f)) return 1;
     return y < 14.0f && in_ellipse(x, y, 40.0f, 17.0f, 15.5f, 12.1f);
@@ -858,10 +1030,21 @@ void cat_pet(CatState *c, int on) {
 void cat_face_position(const CatState *c, float *x, float *y) {
     Layout L = layout_of(c);
     *x = (float)(CAT_CENTER_X + L.cat_ox);
-    *y = FACE_Y;
+    *y = FACE_Y + TOP;
 }
 
+void cat_set_bubbles(CatState *c, int on) {
+    c->bubbles_on = on != 0;
+    if (!c->bubbles_on) c->bubble_count = 0;
+}
+
+void cat_set_pc_labels(CatState *c, int on) { c->pc_labels = on != 0; }
+
 void cat_key(CatState *c, int key_id, int down, float x, int row) {
+    cat_key_named(c, key_id, down, x, row, NULL);
+}
+
+void cat_key_named(CatState *c, int key_id, int down, float x, int row, const char *label) {
     int i;
     if (row < CAT_ROW_FUNCTION) row = CAT_ROW_FUNCTION;
     if (row > CAT_ROW_SPACE) row = CAT_ROW_SPACE;
@@ -885,6 +1068,7 @@ void cat_key(CatState *c, int key_id, int down, float x, int row) {
         c->held[c->held_count].paw = paw;
         c->held_count++;
         c->last_paw = paw;
+        spawn_bubble(c, row, x, label);
         /* typing should feel instant: the paw jumps onto the key */
         key_paw(&L, find_key(L.full, row, x), PAW_PRESS, &c->paws[paw].x, &c->paws[paw].y);
         return;
@@ -963,6 +1147,9 @@ int cat_tick(CatState *c, double dt) {
         if (c->glow[i].left > 0.0f) c->glow[n++] = c->glow[i];
     }
     c->glow_count = n;
+    for (i = 0, n = 0; i < c->bubble_count; i++)
+        if (c->time - c->bubbles[i].born < BUBBLE_LIFE) c->bubbles[n++] = c->bubbles[i];
+    c->bubble_count = n;
     for (i = 0; i < 3; i++)
         if (c->button_glow[i] > 0.0f) c->button_glow[i] -= (float)dt;
     if (c->wheel_timer > 0.0f) c->wheel_timer -= (float)dt;

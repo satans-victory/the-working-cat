@@ -78,7 +78,11 @@ final class KeyboardMonitor {
 
     private func send(_ keyCode: Int, down: Bool) {
         let position = KeyLayout.position(for: keyCode)
-        cat_key(cat, Int32(keyCode), down ? 1 : 0, position.x, position.row)
+        if let label = position.label {
+            label.withCString { cat_key_named(cat, Int32(keyCode), down ? 1 : 0, position.x, position.row, $0) }
+        } else {
+            cat_key(cat, Int32(keyCode), down ? 1 : 0, position.x, position.row)
+        }
     }
 }
 

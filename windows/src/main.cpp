@@ -50,6 +50,7 @@ enum Command : UINT {
     kCmdLeftHanded = 203,
     kCmdKeyboardSimple = 204,
     kCmdKeyboardFull = 205,
+    kCmdBubbles = 206,
 };
 
 struct App {
@@ -66,6 +67,7 @@ struct App {
     bool topmost = true;
     bool leftHanded = false;
     bool fullKeyboard = false;
+    bool bubbles = true;
 
     bool dragging = false;
     bool petting = false;
@@ -146,8 +148,9 @@ void SavePosition() {
 // ------------------------------------------------------------------ keyboard layout
 
 struct KeyPosition {
-    float x; // centre of the key in key units on the core's 15-unit layout (see cat_core.h)
-    int row; // CAT_ROW_*
+    float x;                     // centre of the key in key units on the core's 15-unit layout (see cat_core.h)
+    int row;                     // CAT_ROW_*
+    const char *label = nullptr; // bubble name when the core's own name does not fit
 };
 
 // Scan codes (set 1) follow the physical layout, so positions are easy to derive.
@@ -159,14 +162,19 @@ KeyPosition PositionForScanCode(DWORD sc, bool extended) {
         case 0x1D: return {11.5f, CAT_ROW_SPACE};           // right ctrl
         case 0x38: return {10.375f, CAT_ROW_SPACE};         // right alt
         case 0x5B: return {2.5f, CAT_ROW_SPACE};            // left win
-        case 0x5C: return {11.5f, CAT_ROW_SPACE};           // right win
-        case 0x5D: return {11.5f, CAT_ROW_SPACE};           // menu
+        case 0x5C: return {11.5f, CAT_ROW_SPACE, "WIN"};    // right win
+        case 0x5D: return {11.5f, CAT_ROW_SPACE, "MENU"};   // menu
         case 0x4B: return {CAT_X_ARROW_LEFT, CAT_ROW_SPACE};
         case 0x48: return {CAT_X_ARROW_UP, CAT_ROW_SPACE};
         case 0x50: return {CAT_X_ARROW_DOWN, CAT_ROW_SPACE};
         case 0x4D: return {CAT_X_ARROW_RIGHT, CAT_ROW_SPACE};
-        case 0x53: return {14.0f, CAT_ROW_NUMBER};          // delete
-        default: return {14.25f, CAT_ROW_FUNCTION};         // insert, home, page up, ...
+        case 0x53: return {14.0f, CAT_ROW_NUMBER, "DEL"};
+        case 0x52: return {14.25f, CAT_ROW_FUNCTION, "INS"};
+        case 0x47: return {14.25f, CAT_ROW_FUNCTION, "HOME"};
+        case 0x4F: return {14.25f, CAT_ROW_FUNCTION, "END"};
+        case 0x49: return {14.25f, CAT_ROW_FUNCTION, "PGUP"};
+        case 0x51: return {14.25f, CAT_ROW_FUNCTION, "PGDN"};
+        default: return {14.25f, CAT_ROW_FUNCTION};
         }
     }
     switch (sc) { // keypad (without the extended flag): press the twin key on the main block
@@ -177,13 +185,13 @@ KeyPosition PositionForScanCode(DWORD sc, bool extended) {
     case 0x4B: return {4.5f, CAT_ROW_NUMBER};
     case 0x4C: return {5.5f, CAT_ROW_NUMBER};
     case 0x4D: return {6.5f, CAT_ROW_NUMBER};
-    case 0x4E: return {12.5f, CAT_ROW_NUMBER};  // +
+    case 0x4E: return {12.5f, CAT_ROW_NUMBER, "+"};
     case 0x4F: return {1.5f, CAT_ROW_NUMBER};
     case 0x50: return {2.5f, CAT_ROW_NUMBER};
     case 0x51: return {3.5f, CAT_ROW_NUMBER};
     case 0x52: return {10.5f, CAT_ROW_NUMBER};  // 0
     case 0x53: return {10.75f, CAT_ROW_BOTTOM}; // .
-    case 0x37: return {8.5f, CAT_ROW_NUMBER};   // *
+    case 0x37: return {8.5f, CAT_ROW_NUMBER, "*"};
     default: break;
     }
     if (sc == 0x01) return {0.75f, CAT_ROW_FUNCTION};                                      // esc
@@ -217,7 +225,7 @@ LRESULT CALLBACK KeyboardHook(int code, WPARAM wParam, LPARAM lParam) {
         const KeyPosition pos = PositionForScanCode(info->scanCode, extended);
         const int id = info->scanCode ? static_cast<int>(info->scanCode | (extended ? 0x100u : 0u))
                                       : static_cast<int>(0x1000u | info->vkCode);
-        cat_key(g.cat, id, down ? 1 : 0, pos.x, pos.row);
+        cat_key_named(g.cat, id, down ? 1 : 0, pos.x, pos.row, pos.label);
     }
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
@@ -373,6 +381,7 @@ void RemoveTrayIcon() {
 void ApplyCatSettings() {
     cat_set_left_handed(g.cat, g.leftHanded ? 1 : 0);
     cat_set_keyboard(g.cat, g.fullKeyboard ? CAT_KEYBOARD_FULL : CAT_KEYBOARD_SIMPLE);
+    cat_set_bubbles(g.cat, g.bubbles ? 1 : 0);
 }
 
 void HandleCommand(UINT command) {
@@ -391,6 +400,10 @@ void HandleCommand(UINT command) {
         g.fullKeyboard = command == kCmdKeyboardFull;
         ApplyCatSettings();
         WriteSetting(L"FullKeyboard", g.fullKeyboard ? 1 : 0);
+    } else if (command == kCmdBubbles) {
+        g.bubbles = !g.bubbles;
+        ApplyCatSettings();
+        WriteSetting(L"Bubbles", g.bubbles ? 1 : 0);
     } else if (command == kCmdCorner) {
         MoveToCorner();
     } else if (command == kCmdQuit) {
@@ -415,6 +428,8 @@ void ShowMenu() {
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(keyboardMenu), Text(L"Keyboard", L"Клавиатура"));
     AppendMenuW(menu, MF_STRING | (g.leftHanded ? MF_CHECKED : MF_UNCHECKED), kCmdLeftHanded,
                 Text(L"Left-handed", L"Левша"));
+    AppendMenuW(menu, MF_STRING | (g.bubbles ? MF_CHECKED : MF_UNCHECKED), kCmdBubbles,
+                Text(L"Key bubbles", L"Облачка с клавишами"));
     AppendMenuW(menu, MF_STRING | (g.topmost ? MF_CHECKED : MF_UNCHECKED), kCmdTopmost,
                 Text(L"Always on top", L"Поверх всех окон"));
     AppendMenuW(menu, MF_STRING, kCmdCorner, Text(L"Move to corner", L"Вернуть в угол"));
@@ -539,6 +554,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     g.topmost = ReadSetting(L"Topmost", 1) != 0;
     g.leftHanded = ReadSetting(L"LeftHanded", 0) != 0;
     g.fullKeyboard = ReadSetting(L"FullKeyboard", 0) != 0;
+    g.bubbles = ReadSetting(L"Bubbles", 1) != 0;
+    cat_set_pc_labels(g.cat, 1);
     ApplyCatSettings();
 
     const SIZE size = WindowSize();

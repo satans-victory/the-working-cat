@@ -9,6 +9,7 @@ enum Strings {
     static let alwaysOnTop = pick("Always on Top", "Поверх всех окон")
     static let moveToCorner = pick("Move to Corner", "Вернуть в угол")
     static let leftHanded = pick("Left-Handed", "Левша")
+    static let bubbles = pick("Key Bubbles", "Облачка с клавишами")
     static let keyboard = pick("Keyboard", "Клавиатура")
     static let keyboardSimple = pick("Simple", "Упрощённая")
     static let keyboardFull = pick("Full", "Полная")

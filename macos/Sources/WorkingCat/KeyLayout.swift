@@ -6,6 +6,7 @@ enum KeyLayout {
     struct Position {
         var row: Int32
         var x: Float // centre of the key in key units from the left edge
+        var label: String? = nil // bubble name when the core's own name does not fit
     }
 
     static func position(for keyCode: Int) -> Position {
@@ -27,7 +28,9 @@ enum KeyLayout {
 
     private static let table: [Int: Position] = {
         var t: [Int: Position] = [:]
-        func key(_ code: Int, _ row: Int32, _ x: Float) { t[code] = Position(row: row, x: x) }
+        func key(_ code: Int, _ row: Int32, _ x: Float, _ label: String? = nil) {
+            t[code] = Position(row: row, x: x, label: label)
+        }
         func run(_ row: Int32, _ codes: [Int], from x: Float) {
             for (i, code) in codes.enumerated() { key(code, row, x + Float(i)) }
         }
@@ -41,7 +44,12 @@ enum KeyLayout {
         key(0x0A, num, 0.5) // § on ISO keyboards
         run(num, [0x12, 0x13, 0x14, 0x15, 0x17, 0x16, 0x1A, 0x1C, 0x19, 0x1D, 0x1B, 0x18], from: 1.5) // 1 .. =
         key(0x33, num, 14) // delete
-        key(0x75, num, 14) // forward delete
+        key(0x75, num, 14, "DEL") // forward delete
+        key(0x73, f, 14.25, "HOME")
+        key(0x77, f, 14.25, "END")
+        key(0x74, f, 14.25, "PGUP")
+        key(0x79, f, 14.25, "PGDN")
+        key(0x72, f, 14.25, "HELP")
 
         key(0x30, top, 0.75) // tab
         run(top, [0x0C, 0x0D, 0x0E, 0x0F, 0x11, 0x10, 0x20, 0x22, 0x1F, 0x23, 0x21, 0x1E], from: 2) // Q .. ]
@@ -75,9 +83,9 @@ enum KeyLayout {
         }
         key(0x41, bottom, 10.75) // .
         key(0x4B, bottom, 11.75) // /
-        key(0x43, num, 8.5)      // *
+        key(0x43, num, 8.5, "*")
         key(0x4E, num, 11.5)     // -
-        key(0x45, num, 12.5)     // +
+        key(0x45, num, 12.5, "+")
         key(0x51, num, 12.5)     // =
         key(0x4C, home, 13.875)  // enter
         return t

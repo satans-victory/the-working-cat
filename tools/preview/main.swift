@@ -95,9 +95,16 @@ func frames() -> [(String, Bitmap)] {
     let simple = cat_create(7)!
     cat_mouse_move(simple, 0.5, 0.5)
     tick(simple, seconds: 0.5)
+    // Types "HI", then presses Q and P together: the bubbles show the key names.
+    for (id, x) in [(10, Float(7.25)), (11, Float(9.0))] {
+        cat_key(simple, Int32(id), 1, x, Int32(id == 10 ? CAT_ROW_HOME : CAT_ROW_TOP))
+        tick(simple, seconds: 0.1)
+        cat_key(simple, Int32(id), 0, x, Int32(id == 10 ? CAT_ROW_HOME : CAT_ROW_TOP))
+        tick(simple, seconds: 0.1)
+    }
     cat_key(simple, 1, 1, 2.0, Int32(CAT_ROW_TOP))
     cat_key(simple, 2, 1, 11.0, Int32(CAT_ROW_TOP))
-    tick(simple, seconds: 0.05)
+    tick(simple, seconds: 0.1)
     result.append(("simple", render(simple)))
 
     // Full keyboard, right-handed: the right paw holds the mouse and clicks,

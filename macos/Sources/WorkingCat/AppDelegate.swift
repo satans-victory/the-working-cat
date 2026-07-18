@@ -34,6 +34,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { defaults.set(newValue, forKey: "leftHanded") }
     }
 
+    private var bubbles: Bool {
+        get { defaults.object(forKey: "bubbles") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "bubbles") }
+    }
+
     private var fullKeyboard: Bool {
         get { defaults.bool(forKey: "fullKeyboard") }
         set { defaults.set(newValue, forKey: "fullKeyboard") }
@@ -169,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func applyCatSettings() {
         cat_set_left_handed(cat, leftHanded ? 1 : 0)
         cat_set_keyboard(cat, Int32(fullKeyboard ? CAT_KEYBOARD_FULL : CAT_KEYBOARD_SIMPLE))
+        cat_set_bubbles(cat, bubbles ? 1 : 0)
     }
 
     // MARK: - Menu
@@ -222,6 +228,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         handItem.target = self
         handItem.state = leftHanded ? .on : .off
 
+        let bubblesItem = menu.addItem(withTitle: Strings.bubbles, action: #selector(toggleBubbles), keyEquivalent: "")
+        bubblesItem.target = self
+        bubblesItem.state = bubbles ? .on : .off
+
         let topItem = menu.addItem(withTitle: Strings.alwaysOnTop, action: #selector(toggleOnTop), keyEquivalent: "")
         topItem.target = self
         topItem.state = onTop ? .on : .off
@@ -248,6 +258,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func chooseKeyboard(_ sender: NSMenuItem) {
         fullKeyboard = sender.tag == 1
+        applyCatSettings()
+    }
+
+    @objc private func toggleBubbles() {
+        bubbles.toggle()
         applyCatSettings()
     }
 
