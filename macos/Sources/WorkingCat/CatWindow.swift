@@ -24,7 +24,7 @@ final class CatPanel: NSPanel {
 /// Draws the core's picture scaled up with crisp pixels; drag to move, right-click for the menu.
 final class CatView: NSView {
     private let cat: OpaquePointer
-    private var pixels = [UInt8](repeating: 0, count: Int(CAT_WIDTH * CAT_HEIGHT * 4))
+    private var pixels: [UInt8] = []
     private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
     private var petting = false
     var menuProvider: (() -> NSMenu)?
@@ -41,11 +41,16 @@ final class CatView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
-        cat_render(cat, &pixels)
+        // Render at the real pixel size of the view, so the cartoon style is crisp on Retina.
+        let backing = window?.backingScaleFactor ?? 2
+        let scale = max(1, Int((bounds.width * backing / CGFloat(CAT_WIDTH)).rounded()))
+        let width = Int(CAT_WIDTH) * scale, height = Int(CAT_HEIGHT) * scale
+        if pixels.count != width * height * 4 { pixels = [UInt8](repeating: 0, count: width * height * 4) }
+        cat_render_scaled(cat, &pixels, Int32(scale))
         guard let provider = CGDataProvider(data: Data(pixels) as CFData),
               let image = CGImage(
-                  width: Int(CAT_WIDTH), height: Int(CAT_HEIGHT),
-                  bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: Int(CAT_WIDTH) * 4,
+                  width: width, height: height,
+                  bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
                   space: colorSpace,
                   bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
                   provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)

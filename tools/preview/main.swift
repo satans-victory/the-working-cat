@@ -73,9 +73,11 @@ struct Bitmap {
     }
 }
 
-func render(_ cat: OpaquePointer) -> Bitmap {
-    var bmp = Bitmap(width: Int(CAT_WIDTH), height: Int(CAT_HEIGHT))
-    cat_render(cat, &bmp.rgba)
+/// Renders the cat in a style at `scale` picture pixels per cat pixel.
+func render(_ cat: OpaquePointer, style: Int32, scale: Int) -> Bitmap {
+    var bmp = Bitmap(width: Int(CAT_WIDTH) * scale, height: Int(CAT_HEIGHT) * scale)
+    cat_set_style(cat, style)
+    cat_render_scaled(cat, &bmp.rgba, Int32(scale))
     return bmp
 }
 
@@ -88,8 +90,8 @@ func tick(_ cat: OpaquePointer, seconds: Double) {
 }
 
 /// A few hand-made situations to look at the art.
-func frames() -> [(String, Bitmap)] {
-    var result: [(String, Bitmap)] = []
+func frames() -> [(String, OpaquePointer)] {
+    var result: [(String, OpaquePointer)] = []
 
     // Simple keyboard, right-handed (the defaults): both paws type (Q and P).
     let simple = cat_create(7)!
@@ -105,7 +107,7 @@ func frames() -> [(String, Bitmap)] {
     cat_key(simple, 1, 1, 2.0, Int32(CAT_ROW_TOP))
     cat_key(simple, 2, 1, 11.0, Int32(CAT_ROW_TOP))
     tick(simple, seconds: 0.1)
-    result.append(("simple", render(simple)))
+    result.append(("simple", simple))
 
     // Full keyboard, right-handed: the right paw holds the mouse and clicks,
     // the left paw presses Enter (a right-hand key) for it.
@@ -119,7 +121,7 @@ func frames() -> [(String, Bitmap)] {
     tick(full, seconds: 0.4)
     cat_key(full, 4, 1, 13.875, Int32(CAT_ROW_HOME))
     tick(full, seconds: 0.05)
-    result.append(("full", render(full)))
+    result.append(("full", full))
 
     // Full keyboard, left-handed, typing F and J with both paws.
     let lefty = cat_create(7)!
@@ -131,34 +133,37 @@ func frames() -> [(String, Bitmap)] {
     cat_key(lefty, 5, 1, 5.25, Int32(CAT_ROW_HOME))
     cat_key(lefty, 6, 1, 8.25, Int32(CAT_ROW_HOME))
     tick(lefty, seconds: 0.05)
-    result.append(("left-handed", render(lefty)))
+    result.append(("left-handed", lefty))
 
     let petted = cat_create(7)!
     cat_mouse_move(petted, 0.5, 0.5)
     tick(petted, seconds: 0.5)
     cat_pet(petted, 1)
     tick(petted, seconds: 0.1)
-    result.append(("petted", render(petted)))
+    result.append(("petted", petted))
 
     let sleepy = cat_create(7)!
     tick(sleepy, seconds: 32.0)
-    result.append(("sleeping", render(sleepy)))
+    result.append(("sleeping", sleepy))
 
     return result
 }
 
+/// Writes every situation in both styles, plus a contact sheet per style.
 func writeFrames(to dir: URL, scale: Int = 6) throws {
     let shots = frames()
     let w = Int(CAT_WIDTH) * scale, h = Int(CAT_HEIGHT) * scale, gap = 4 * scale
     let columns = 2, rows = (shots.count + columns - 1) / columns
-    var sheet = Bitmap(width: w * columns + gap * (columns + 1), height: h * rows + gap * (rows + 1))
-    sheet.fill(0x2E, 0x34, 0x40)
-    for (i, (name, bmp)) in shots.enumerated() {
-        let big = bmp.resized(w, h)
-        try big.writePNG(to: dir.appendingPathComponent("\(name).png"))
-        sheet.draw(big, at: gap + (i % columns) * (w + gap), gap + (i / columns) * (h + gap))
+    for (style, suffix) in [(Int32(CAT_STYLE_PIXEL), ""), (Int32(CAT_STYLE_CARTOON), "-cartoon")] {
+        var sheet = Bitmap(width: w * columns + gap * (columns + 1), height: h * rows + gap * (rows + 1))
+        sheet.fill(0x2E, 0x34, 0x40)
+        for (i, (name, cat)) in shots.enumerated() {
+            let big = render(cat, style: style, scale: scale)
+            try big.writePNG(to: dir.appendingPathComponent("\(name)\(suffix).png"))
+            sheet.draw(big, at: gap + (i % columns) * (w + gap), gap + (i / columns) * (h + gap))
+        }
+        try sheet.writePNG(to: dir.appendingPathComponent("preview\(suffix).png"))
     }
-    try sheet.writePNG(to: dir.appendingPathComponent("preview.png"))
 }
 
 func writeIcons(to dir: URL) throws {

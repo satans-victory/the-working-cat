@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Regenerates the pictures that are made from the core's pixel art:
-#   docs/preview.png         preview for the README
+#   docs/preview.png         previews for the README (pixel and cartoon)
 #   assets/AppIcon.icns      macOS app icon
 #   windows/res/cat.ico      Windows exe and tray icon
 # Needs macOS (Swift + iconutil).
@@ -19,6 +19,7 @@ iconutil -c icns "$OUT/icons/AppIcon.iconset" -o "$OUT/icons/AppIcon.icns"
 
 mkdir -p "$ROOT/docs" "$ROOT/assets" "$ROOT/windows/res"
 cp "$OUT/frames/preview.png" "$ROOT/docs/preview.png"
+cp "$OUT/frames/preview-cartoon.png" "$ROOT/docs/preview-cartoon.png"
 cp "$OUT/icons/AppIcon.icns" "$ROOT/assets/AppIcon.icns"
 cp "$OUT/icons/cat.ico" "$ROOT/windows/res/cat.ico"
 echo "assets updated"

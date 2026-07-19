@@ -143,7 +143,7 @@ typedef struct {
 
 /* Everything that affects the picture, in whole pixels / discrete states. */
 typedef struct {
-    int left_handed, full;
+    int style, left_handed, full;
     int paw_x[2], paw_y[2];
     int mouse_x, mouse_y;
     uint32_t keys[MAX_KEYS / 32]; /* lit key slots */
@@ -160,7 +160,7 @@ typedef struct {
 struct CatState {
     double time;
     uint32_t rng;
-    int left_handed, full_keyboard;
+    int style, left_handed, full_keyboard;
 
     HeldKey held[MAX_HELD];
     int held_count;
@@ -777,6 +777,453 @@ static void draw_z(Image *layer, int x, int y, int n) {
     fill_rect(layer, x, y + n - 1, x + n - 1, y + n - 1, C_SHINE);
 }
 
+/* ---------------------------------------------------------------- cartoon skin */
+
+/*
+ * The cartoon cat is the same scene drawn with smooth, anti-aliased shapes at
+ * the final resolution. Every shape is a signed distance function; a group of
+ * shapes gets one outline by drawing all of them grown by OUTLINE_W in the
+ * outline colour first, then all of them in their own colours.
+ */
+
+#define OUTLINE_W 0.55f
+
+typedef struct {
+    uint8_t *px;
+    int w, h;
+    float s;              /* pixels per picture pixel */
+    float ox, oy;         /* drawing offset, picture pixels */
+    float clip[4];        /* x0, y0, x1, y1 in picture pixels (after the offset) */
+    float alpha;          /* opacity of what is drawn */
+} Smooth;
+
+typedef float (*SdfFn)(const float *k, float x, float y);
+
+static void sm_origin(Smooth *c, float ox, float oy) {
+    c->ox = ox;
+    c->oy = oy;
+}
+
+static void sm_clip(Smooth *c, float x0, float y0, float x1, float y1) {
+    c->clip[0] = x0 + c->ox;
+    c->clip[1] = y0 + c->oy;
+    c->clip[2] = x1 + c->ox;
+    c->clip[3] = y1 + c->oy;
+}
+
+static void sm_noclip(Smooth *c) {
+    c->clip[0] = c->clip[1] = -1e9f;
+    c->clip[2] = c->clip[3] = 1e9f;
+}
+
+/* Blend colour over every pixel of the box (local picture pixels) by coverage. */
+static void sm_shape(Smooth *c, SdfFn f, const float *k, float bx0, float by0, float bx1, float by1,
+                     float grow, uint32_t color) {
+    float pad = grow + 1.0f / c->s;
+    int x0 = (int)floorf((bx0 - pad + c->ox) * c->s) - 1, x1 = (int)ceilf((bx1 + pad + c->ox) * c->s) + 1;
+    int y0 = (int)floorf((by0 - pad + c->oy) * c->s) - 1, y1 = (int)ceilf((by1 + pad + c->oy) * c->s) + 1;
+    int x, y;
+    int r = (int)(color >> 16) & 255, g = (int)(color >> 8) & 255, b = (int)color & 255;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > c->w - 1) x1 = c->w - 1;
+    if (y1 > c->h - 1) y1 = c->h - 1;
+    for (y = y0; y <= y1; y++) {
+        float ay = (y + 0.5f) / c->s;
+        if (ay < c->clip[1] || ay > c->clip[3]) continue;
+        for (x = x0; x <= x1; x++) {
+            float ax = (x + 0.5f) / c->s, d, cov;
+            if (ax < c->clip[0] || ax > c->clip[2]) continue;
+            d = f(k, ax - c->ox, ay - c->oy) - grow;
+            cov = 0.5f - d * c->s;
+            if (cov <= 0.0f) continue;
+            if (cov > 1.0f) cov = 1.0f;
+            blend(c->px + ((size_t)y * c->w + x) * 4, r, g, b, (int)(cov * c->alpha * 255.0f + 0.5f));
+        }
+    }
+}
+
+static float sdf_ellipse(const float *k, float x, float y) {
+    float dx = x - k[0], dy = y - k[1];
+    float k0 = sqrtf((dx / k[2]) * (dx / k[2]) + (dy / k[3]) * (dy / k[3]));
+    float k1 = sqrtf((dx / (k[2] * k[2])) * (dx / (k[2] * k[2])) + (dy / (k[3] * k[3])) * (dy / (k[3] * k[3])));
+    if (k1 < 1e-6f) return -fminf(k[2], k[3]);
+    return k0 * (k0 - 1.0f) / k1;
+}
+
+static float sdf_capsule(const float *k, float x, float y) {
+    float vx = k[2] - k[0], vy = k[3] - k[1], px = x - k[0], py = y - k[1];
+    float len2 = vx * vx + vy * vy, t = len2 > 0.0f ? (px * vx + py * vy) / len2 : 0.0f;
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    px -= t * vx;
+    py -= t * vy;
+    return sqrtf(px * px + py * py) - k[4];
+}
+
+static float sdf_rrect(const float *k, float x, float y) {
+    float cx = (k[0] + k[2]) * 0.5f, cy = (k[1] + k[3]) * 0.5f;
+    float qx = fabsf(x - cx) - (k[2] - k[0]) * 0.5f + k[4];
+    float qy = fabsf(y - cy) - (k[3] - k[1]) * 0.5f + k[4];
+    float mx = fmaxf(qx, 0.0f), my = fmaxf(qy, 0.0f);
+    return sqrtf(mx * mx + my * my) + fminf(fmaxf(qx, qy), 0.0f) - k[4];
+}
+
+static float sdf_triangle(const float *k, float x, float y) {
+    /* exact distance to a triangle (after Inigo Quilez) */
+    float e0x = k[2] - k[0], e0y = k[3] - k[1], e1x = k[4] - k[2], e1y = k[5] - k[3];
+    float e2x = k[0] - k[4], e2y = k[1] - k[5];
+    float v0x = x - k[0], v0y = y - k[1], v1x = x - k[2], v1y = y - k[3], v2x = x - k[4], v2y = y - k[5];
+    float t0 = fminf(fmaxf((v0x * e0x + v0y * e0y) / (e0x * e0x + e0y * e0y), 0.0f), 1.0f);
+    float t1 = fminf(fmaxf((v1x * e1x + v1y * e1y) / (e1x * e1x + e1y * e1y), 0.0f), 1.0f);
+    float t2 = fminf(fmaxf((v2x * e2x + v2y * e2y) / (e2x * e2x + e2y * e2y), 0.0f), 1.0f);
+    float p0x = v0x - e0x * t0, p0y = v0y - e0y * t0, p1x = v1x - e1x * t1, p1y = v1y - e1y * t1;
+    float p2x = v2x - e2x * t2, p2y = v2y - e2y * t2;
+    float sgn = e0x * e2y - e0y * e2x > 0.0f ? 1.0f : -1.0f;
+    float d0 = p0x * p0x + p0y * p0y, s0 = sgn * (v0x * e0y - v0y * e0x);
+    float d1 = p1x * p1x + p1y * p1y, s1 = sgn * (v1x * e1y - v1y * e1x);
+    float d2 = p2x * p2x + p2y * p2y, s2 = sgn * (v2x * e2y - v2y * e2x);
+    float d = fminf(d0, fminf(d1, d2)), s = fminf(s0, fminf(s1, s2));
+    return -sqrtf(d) * (s > 0.0f ? 1.0f : -1.0f);
+}
+
+static void sm_ellipse(Smooth *c, float cx, float cy, float rx, float ry, float grow, uint32_t color) {
+    float k[4];
+    k[0] = cx; k[1] = cy; k[2] = rx; k[3] = ry;
+    sm_shape(c, sdf_ellipse, k, cx - rx, cy - ry, cx + rx, cy + ry, grow, color);
+}
+
+static void sm_capsule(Smooth *c, float ax, float ay, float bx, float by, float r, float grow, uint32_t color) {
+    float k[5];
+    k[0] = ax; k[1] = ay; k[2] = bx; k[3] = by; k[4] = r;
+    sm_shape(c, sdf_capsule, k, fminf(ax, bx) - r, fminf(ay, by) - r, fmaxf(ax, bx) + r, fmaxf(ay, by) + r, grow,
+             color);
+}
+
+static void sm_rrect(Smooth *c, float x0, float y0, float x1, float y1, float radius, float grow, uint32_t color) {
+    float k[5];
+    k[0] = x0; k[1] = y0; k[2] = x1; k[3] = y1;
+    k[4] = fminf(radius, fminf(x1 - x0, y1 - y0) * 0.5f);
+    sm_shape(c, sdf_rrect, k, x0, y0, x1, y1, grow, color);
+}
+
+static void sm_triangle(Smooth *c, float ax, float ay, float bx, float by, float cx, float cy, float grow,
+                        uint32_t color) {
+    float k[6];
+    k[0] = ax; k[1] = ay; k[2] = bx; k[3] = by; k[4] = cx; k[5] = cy;
+    sm_shape(c, sdf_triangle, k, fminf(ax, fminf(bx, cx)), fminf(ay, fminf(by, cy)), fmaxf(ax, fmaxf(bx, cx)),
+             fmaxf(ay, fmaxf(by, cy)), grow, color);
+}
+
+/* A smooth line through three points. */
+static void sm_curve(Smooth *c, float x0, float y0, float x1, float y1, float x2, float y2, float r, uint32_t color) {
+    int i;
+    float px = x0, py = y0;
+    for (i = 1; i <= 8; i++) {
+        float t = i / 8.0f, u = 1.0f - t;
+        float x = u * u * x0 + 2 * u * t * x1 + t * t * x2, y = u * u * y0 + 2 * u * t * y1 + t * t * y2;
+        sm_capsule(c, px, py, x, y, r, 0.0f, color);
+        px = x;
+        py = y;
+    }
+}
+
+/* ---- cartoon parts (same coordinates as the pixel skin) */
+
+/* Point at t (0..n-1) on a Catmull-Rom spline through n points. */
+static void spline(const float (*p)[2], int n, float t, float *x, float *y) {
+    int i = (int)t, k;
+    float u, u2, u3, out[2];
+    if (i > n - 2) i = n - 2;
+    u = t - (float)i;
+    u2 = u * u;
+    u3 = u2 * u;
+    for (k = 0; k < 2; k++) {
+        float p0 = p[i > 0 ? i - 1 : 0][k], p1 = p[i][k], p2 = p[i + 1][k], p3 = p[i + 2 < n ? i + 2 : n - 1][k];
+        out[k] = 0.5f * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (3 * p1 - p0 - 3 * p2 + p3) * u3);
+    }
+    *x = out[0];
+    *y = out[1];
+}
+
+static void toon_tail(Smooth *c, int sway) {
+    float pts[4][2];
+    int pass, i;
+    const int steps = 18;
+    pts[0][0] = 50.0f;               pts[0][1] = 35.0f;
+    pts[1][0] = 57.0f;               pts[1][1] = 31.0f;
+    pts[2][0] = 61.5f + sway * 0.5f; pts[2][1] = 24.5f;
+    pts[3][0] = 61.0f + sway;        pts[3][1] = 18.0f;
+    for (pass = 0; pass < 2; pass++) {
+        float g = pass ? 0.0f : OUTLINE_W, px, py;
+        spline((const float (*)[2])pts, 4, 0.0f, &px, &py);
+        for (i = 1; i <= steps; i++) {
+            float x, y;
+            spline((const float (*)[2])pts, 4, 3.0f * (float)i / (float)steps, &x, &y);
+            sm_capsule(c, px, py, x, y, 2.3f, g, pass ? C_FUR : C_OUT);
+            px = x;
+            py = y;
+        }
+        sm_ellipse(c, pts[3][0], pts[3][1], 2.6f, 2.6f, g, pass ? C_FUR_D : C_OUT);
+    }
+}
+
+static void toon_body(Smooth *c) {
+    sm_ellipse(c, 40.0f, 38.0f, 14.0f, 12.0f, OUTLINE_W, C_OUT);
+    sm_ellipse(c, 40.0f, 38.0f, 14.0f, 12.0f, 0.0f, C_FUR);
+    sm_ellipse(c, 40.0f, 33.5f, 6.5f, 5.5f, 0.0f, C_WHITE);
+}
+
+static void toon_eye(Smooth *c, float x, float y, int state) {
+    if (state == EYES_OPEN) {
+        sm_ellipse(c, x, y, 2.1f, 2.6f, 0.0f, C_EYE);
+        sm_ellipse(c, x - 0.7f, y - 0.9f, 0.8f, 0.8f, 0.0f, C_SHINE);
+        sm_ellipse(c, x + 0.7f, y + 0.9f, 0.38f, 0.38f, 0.0f, C_SHINE);
+    } else if (state == EYES_BLINK) {
+        sm_curve(c, x - 2.0f, y + 0.5f, x, y + 1.1f, x + 2.0f, y + 0.5f, 0.32f, C_EYE);
+    } else if (state == EYES_HAPPY) {
+        sm_curve(c, x - 1.9f, y + 1.0f, x, y - 1.2f, x + 1.9f, y + 1.0f, 0.36f, C_EYE);
+    } else {
+        sm_curve(c, x - 1.9f, y + 0.2f, x, y + 2.0f, x + 1.9f, y + 0.2f, 0.32f, C_EYE);
+    }
+}
+
+static void toon_head(Smooth *c, int eyes, int look_x, int look_y, int smile) {
+    int pass;
+    for (pass = 0; pass < 2; pass++) {
+        float g = pass ? 0.0f : OUTLINE_W;
+        uint32_t col = pass ? C_FUR : C_OUT;
+        sm_ellipse(c, 40.0f, 17.0f, 15.0f, 11.6f, g, col);
+        sm_triangle(c, 25.6f, 12.5f, 28.2f, 2.4f, 36.4f, 8.0f, g + 0.6f, col);
+        sm_triangle(c, 54.4f, 12.5f, 51.8f, 2.4f, 43.6f, 8.0f, g + 0.6f, col);
+    }
+    sm_triangle(c, 28.0f, 10.4f, 29.0f, 5.0f, 33.2f, 8.3f, 0.35f, C_PINK);
+    sm_triangle(c, 52.0f, 10.4f, 51.0f, 5.0f, 46.8f, 8.3f, 0.35f, C_PINK);
+
+    sm_capsule(c, 40.0f, 6.9f, 40.0f, 9.4f, 0.55f, 0.0f, C_FUR_D);
+    sm_capsule(c, 36.2f, 7.9f, 36.6f, 9.7f, 0.45f, 0.0f, C_FUR_D);
+    sm_capsule(c, 43.8f, 7.9f, 43.4f, 9.7f, 0.45f, 0.0f, C_FUR_D);
+    sm_capsule(c, 25.7f, 16.4f, 27.8f, 16.6f, 0.4f, 0.0f, C_FUR_D);
+    sm_capsule(c, 25.9f, 18.5f, 27.1f, 18.6f, 0.35f, 0.0f, C_FUR_D);
+    sm_capsule(c, 54.3f, 16.4f, 52.2f, 16.6f, 0.4f, 0.0f, C_FUR_D);
+    sm_capsule(c, 54.1f, 18.5f, 52.9f, 18.6f, 0.35f, 0.0f, C_FUR_D);
+
+    sm_ellipse(c, 37.7f, 22.9f, 3.0f, 2.5f, 0.0f, C_WHITE);
+    sm_ellipse(c, 42.3f, 22.9f, 3.0f, 2.5f, 0.0f, C_WHITE);
+    sm_ellipse(c, 40.0f, 24.0f, 2.4f, 1.9f, 0.0f, C_WHITE);
+
+    c->alpha = smile ? 0.9f : 0.55f;
+    sm_ellipse(c, 29.8f, 21.3f, smile ? 2.2f : 1.7f, 1.0f, 0.0f, C_PINK);
+    sm_ellipse(c, 50.2f, 21.3f, smile ? 2.2f : 1.7f, 1.0f, 0.0f, C_PINK);
+    c->alpha = 1.0f;
+
+    sm_triangle(c, 38.6f, 20.1f, 41.4f, 20.1f, 40.0f, 21.4f, 0.55f, C_OUT);
+    sm_triangle(c, 38.6f, 20.1f, 41.4f, 20.1f, 40.0f, 21.4f, 0.3f, C_PINK);
+
+    if (smile) { /* open, happy mouth */
+        sm_clip(c, 0.0f, 22.0f, (float)W, 40.0f);
+        sm_ellipse(c, 40.0f, 22.0f, 2.6f, 2.5f, 0.3f, C_OUT);
+        sm_ellipse(c, 40.0f, 22.0f, 2.6f, 2.5f, 0.0f, C_EYE);
+        sm_ellipse(c, 40.0f, 24.0f, 1.6f, 1.0f, 0.0f, C_PINK);
+        sm_noclip(c);
+        sm_capsule(c, 37.4f, 22.0f, 42.6f, 22.0f, 0.28f, 0.0f, C_OUT);
+    } else { /* :3 */
+        sm_capsule(c, 40.0f, 21.5f, 40.0f, 22.5f, 0.24f, 0.0f, C_OUT);
+        sm_curve(c, 40.0f, 22.5f, 39.3f, 23.6f, 38.0f, 22.8f, 0.24f, C_OUT);
+        sm_curve(c, 40.0f, 22.5f, 40.7f, 23.6f, 42.0f, 22.8f, 0.24f, C_OUT);
+    }
+
+    toon_eye(c, 33.0f + look_x * 0.8f, 16.5f + look_y * 0.8f, eyes);
+    toon_eye(c, 47.0f + look_x * 0.8f, 16.5f + look_y * 0.8f, eyes);
+
+    sm_capsule(c, 34.0f, 23.2f, 22.2f, 22.0f, 0.18f, 0.0f, C_OUT);
+    sm_capsule(c, 34.0f, 24.3f, 22.2f, 26.3f, 0.18f, 0.0f, C_OUT);
+    sm_capsule(c, 46.0f, 23.2f, 57.8f, 22.0f, 0.18f, 0.0f, C_OUT);
+    sm_capsule(c, 46.0f, 24.3f, 57.8f, 26.3f, 0.18f, 0.0f, C_OUT);
+}
+
+static void toon_desk(Smooth *c) {
+    float x1 = (float)W - 0.6f;
+    sm_rrect(c, 0.6f, 33.6f, x1, 59.4f, 1.6f, OUTLINE_W, C_OUT);
+    sm_rrect(c, 0.6f, 33.6f, x1, 59.4f, 1.6f, 0.0f, C_DESK);
+    sm_clip(c, 0.0f, 51.0f, (float)W, 52.0f);
+    sm_rrect(c, 0.6f, 33.6f, x1, 59.4f, 1.6f, 0.0f, C_DESK_L);
+    sm_clip(c, 0.0f, 52.0f, (float)W, 61.0f);
+    sm_rrect(c, 0.6f, 33.6f, x1, 59.4f, 1.6f, 0.0f, C_DESK_D);
+    sm_noclip(c);
+    sm_capsule(c, 8.5f, 55.5f, 14.5f, 55.5f, 0.22f, 0.0f, C_GRAIN);
+    sm_capsule(c, 29.5f, 54.5f, 33.5f, 54.5f, 0.22f, 0.0f, C_GRAIN);
+    sm_capsule(c, 52.5f, 56.5f, 60.5f, 56.5f, 0.22f, 0.0f, C_GRAIN);
+    sm_capsule(c, 72.5f, 54.5f, 77.5f, 54.5f, 0.22f, 0.0f, C_GRAIN);
+}
+
+static void toon_keyboard(Smooth *c, const Layout *L, const uint32_t *lit) {
+    int i, n = L->full ? full_count : simple_count;
+    float x0 = L->keyboard.x0 + 0.6f, y0 = L->keyboard.y0 + 0.6f;
+    float x1 = L->keyboard.x1 + 0.4f, y1 = L->keyboard.y1 + 0.4f;
+    sm_rrect(c, x0, y0, x1, y1, 1.3f, OUTLINE_W, C_OUT);
+    sm_rrect(c, x0, y0, x1, y1, 1.3f, 0.0f, C_CASE);
+    for (i = 0; i < n; i++) {
+        const Key *k = layout_key(L, i);
+        Rect r = key_rect(L, k);
+        int hot = (lit[i >> 5] >> (i & 31)) & 1;
+        float kx0 = r.x0 + 0.08f, kx1 = r.x1 + 0.92f, ky0 = r.y0 + 0.05f, ky1 = r.y1 + 0.95f;
+        if (r.y1 > r.y0) {
+            sm_rrect(c, kx0, ky0, kx1, ky1, 0.45f, 0.0f, hot ? C_HOT_S : C_KEY_S);
+            sm_rrect(c, kx0 + 0.1f, ky0, kx1 - 0.1f, ky1 - 0.7f, 0.4f, 0.0f, hot ? C_HOT : C_KEY);
+        } else {
+            sm_rrect(c, kx0, ky0, kx1, ky1, 0.35f, 0.0f,
+                     k->half == 1 ? (hot ? C_HOT_S : C_KEY_S) : (hot ? C_HOT : C_KEY));
+        }
+    }
+}
+
+static void toon_mouse(Smooth *c, const Layout *L, const Pose *p) {
+    float mx = (float)p->mouse_x, my = (float)p->mouse_y;
+    float x0 = mx - 2.9f, x1 = mx + 3.9f, y0 = my - 3.9f, y1 = my + 5.9f;
+    float px0 = L->pad.x0 + 0.6f, py0 = L->pad.y0 + 0.6f, px1 = L->pad.x1 + 0.4f, py1 = L->pad.y1 + 0.4f;
+    uint32_t wheel = (p->wheel || (p->buttons & (1 << CAT_BUTTON_MIDDLE))) ? C_HOT : C_WHEEL;
+
+    sm_rrect(c, px0, py0, px1, py1, 1.5f, OUTLINE_W, C_OUT);
+    sm_rrect(c, px0, py0, px1, py1, 1.5f, 0.0f, C_PAD);
+    sm_clip(c, 0.0f, py0, (float)W, py0 + 1.2f);
+    sm_rrect(c, px0, py0, px1, py1, 1.5f, 0.0f, C_PAD_L);
+    sm_noclip(c);
+
+    sm_rrect(c, x0, y0, x1, y1, 3.3f, OUTLINE_W, C_OUT);
+    sm_rrect(c, x0, y0, x1, y1, 3.3f, 0.0f, C_MOUSE);
+    sm_clip(c, 0.0f, my + 5.0f, (float)W, 80.0f);
+    sm_rrect(c, x0, y0, x1, y1, 3.3f, 0.0f, C_MOUSE_S);
+    /* the mouse faces the cat, so the cat's left button is on our right */
+    if (p->buttons & (1 << CAT_BUTTON_LEFT)) {
+        sm_clip(c, mx + 0.5f, my + 2.6f, (float)W, 80.0f);
+        sm_rrect(c, x0, y0, x1, y1, 3.3f, 0.0f, C_HOT);
+    }
+    if (p->buttons & (1 << CAT_BUTTON_RIGHT)) {
+        sm_clip(c, 0.0f, my + 2.6f, mx + 0.5f, 80.0f);
+        sm_rrect(c, x0, y0, x1, y1, 3.3f, 0.0f, C_HOT);
+    }
+    sm_clip(c, x0 + 0.3f, 0.0f, x1 - 0.3f, 80.0f);
+    sm_capsule(c, x0, my + 2.5f, x1, my + 2.5f, 0.22f, 0.0f, C_OUT);
+    sm_noclip(c);
+    sm_capsule(c, mx + 0.5f, my + 2.5f, mx + 0.5f, my + 5.7f, 0.2f, 0.0f, C_OUT);
+    sm_rrect(c, mx + 0.1f, my + 2.9f + (p->wheel == 2 ? 0.5f : 0.0f), mx + 0.9f,
+             my + 4.4f + (p->wheel == 2 ? 0.5f : 0.0f), 0.35f, 0.0f, wheel);
+}
+
+static void toon_arm(Smooth *c, float sx, float sy, int px, int py) {
+    float x = px + 0.5f, y = py + 0.5f;
+    sm_capsule(c, sx, sy, x, y, 2.6f, OUTLINE_W, C_OUT);
+    sm_ellipse(c, x, y, 3.2f, 3.0f, OUTLINE_W, C_OUT);
+    sm_capsule(c, sx, sy, x, y, 2.6f, 0.0f, C_FUR);
+    sm_ellipse(c, x, y, 3.2f, 3.0f, 0.0f, C_WHITE);
+    sm_capsule(c, x - 0.95f, y + 1.4f, x - 1.05f, y + 2.6f, 0.18f, 0.0f, C_OUT);
+    sm_capsule(c, x + 0.95f, y + 1.4f, x + 1.05f, y + 2.6f, 0.18f, 0.0f, C_OUT);
+}
+
+static void toon_z(Smooth *c, float x, float y, float n) {
+    int pass;
+    for (pass = 0; pass < 2; pass++) {
+        float r = pass ? 0.38f : 0.38f + OUTLINE_W;
+        uint32_t col = pass ? C_SHINE : C_OUT;
+        sm_capsule(c, x, y, x + n, y, r, 0.0f, col);
+        sm_capsule(c, x + n, y, x, y + n, r, 0.0f, col);
+        sm_capsule(c, x, y + n, x + n, y + n, r, 0.0f, col);
+    }
+}
+
+/* The 3x5 font drawn as round strokes: every lit cell joins its lit neighbours. */
+static int glyph_cell(const char *rows, int cx, int cy) {
+    return cx >= 0 && cx < 3 && cy >= 0 && cy < 5 && rows[cy * 3 + cx] == '#';
+}
+
+static void toon_text(Smooth *c, float x, float y, const char *text, uint32_t color) {
+    const float r = 0.48f;
+    for (; *text; text++, x += 4.0f) {
+        const char *rows = glyph(*text);
+        int cx, cy;
+        if (!rows) continue;
+        for (cy = 0; cy < 5; cy++)
+            for (cx = 0; cx < 3; cx++) {
+                float px = x + cx + 0.5f, py = y + cy + 0.5f;
+                if (!glyph_cell(rows, cx, cy)) continue;
+                sm_capsule(c, px, py, px, py, r, 0.0f, color);
+                if (glyph_cell(rows, cx + 1, cy)) sm_capsule(c, px, py, px + 1, py, r, 0.0f, color);
+                if (glyph_cell(rows, cx, cy + 1)) sm_capsule(c, px, py, px, py + 1, r, 0.0f, color);
+                if (glyph_cell(rows, cx + 1, cy + 1) && !glyph_cell(rows, cx + 1, cy) && !glyph_cell(rows, cx, cy + 1))
+                    sm_capsule(c, px, py, px + 1, py + 1, r, 0.0f, color);
+                if (glyph_cell(rows, cx - 1, cy + 1) && !glyph_cell(rows, cx - 1, cy) && !glyph_cell(rows, cx, cy + 1))
+                    sm_capsule(c, px, py, px - 1, py + 1, r, 0.0f, color);
+            }
+    }
+}
+
+static void toon_bubbles(Smooth *c, const Pose *p, int right) {
+    size_t bytes = (size_t)c->w * c->h * 4;
+    uint8_t *layer = (uint8_t *)malloc(bytes);
+    int i;
+    if (!layer) return;
+    for (i = p->bubble_count - 1; i >= 0; i--) {
+        const PoseBubble *b = &p->bubbles[i];
+        int x1 = right, x0 = right - text_width(b->label) - 3;
+        int y0 = 3 + b->pop, y1 = y0 + 8;
+        Smooth L = *c;
+        int bx0, by0, bx1, by1, x, y;
+        if (x0 < 1) break;
+        memset(layer, 0, bytes);
+        L.px = layer;
+        L.alpha = 1.0f;
+        sm_rrect(&L, x0 + 0.1f, y0 + 0.1f, x1 + 0.9f, y1 + 0.9f, 1.6f, OUTLINE_W, C_OUT);
+        sm_rrect(&L, x0 + 0.1f, y0 + 0.1f, x1 + 0.9f, y1 + 0.9f, 1.6f, 0.0f, C_WHITE);
+        toon_text(&L, x0 + 2.0f, y0 + 2.0f, b->label, C_OUT);
+        /* put the bubble on the picture with its fade */
+        bx0 = (int)((x0 - 1) * c->s); by0 = (int)((y0 - 1) * c->s);
+        bx1 = (int)((x1 + 2) * c->s); by1 = (int)((y1 + 2) * c->s);
+        if (bx0 < 0) bx0 = 0;
+        if (by0 < 0) by0 = 0;
+        if (bx1 > c->w) bx1 = c->w;
+        if (by1 > c->h) by1 = c->h;
+        for (y = by0; y < by1; y++)
+            for (x = bx0; x < bx1; x++) {
+                const uint8_t *q = layer + ((size_t)y * c->w + x) * 4;
+                if (q[3]) blend(c->px + ((size_t)y * c->w + x) * 4, q[0], q[1], q[2], q[3] * b->alpha / 8);
+            }
+        right = x0 - 3;
+    }
+    free(layer);
+}
+
+static void render_cartoon(const Pose *p, Smooth *c) {
+    Layout L = make_layout(p->left_handed, p->full);
+    int i;
+    memset(c->px, 0, (size_t)c->w * c->h * 4);
+    c->alpha = 1.0f;
+    sm_noclip(c);
+
+    sm_origin(c, (float)L.cat_ox, (float)TOP);
+    toon_tail(c, p->tail);
+    toon_body(c);
+    toon_head(c, p->eyes, p->look_x, p->look_y, p->smile);
+
+    sm_origin(c, 0.0f, (float)TOP);
+    toon_desk(c);
+    toon_keyboard(c, &L, p->keys);
+    toon_mouse(c, &L, p);
+    for (i = 0; i < 2; i++) toon_arm(c, L.shoulder_x[i], SHOULDER_Y, p->paw_x[i], p->paw_y[i]);
+
+    if (p->zzz) {
+        sm_origin(c, (float)L.cat_ox, (float)TOP);
+        toon_z(c, 60.5f, 12.5f, 3.0f);
+        if (p->zzz >= 2) toon_z(c, 64.5f, 6.5f, 3.0f);
+        if (p->zzz >= 3) toon_z(c, 68.5f, 0.5f, 4.0f);
+    }
+    if (p->bubble_count) {
+        int right = CAT_CENTER_X + L.cat_ox + 26;
+        sm_origin(c, 0.0f, 0.0f);
+        toon_bubbles(c, p, right > W - 3 ? W - 3 : right);
+    }
+}
+
 /* ---------------------------------------------------------------- state */
 
 static float frand(CatState *c) {
@@ -856,6 +1303,7 @@ static void make_pose(const CatState *c, Pose *p) {
     int asleep = sleeping(c);
     Layout L = layout_of(c);
     memset(p, 0, sizeof *p);
+    p->style = c->style;
     p->left_handed = c->left_handed;
     p->full = c->full_keyboard;
     p->mouse_x = (int)floorf(c->mouse_x + 0.5f);
@@ -1198,6 +1646,34 @@ void cat_render(const CatState *c, uint8_t *rgba) {
     make_pose(c, &pose);
     render_pose(&pose, &canvas);
     memcpy(rgba, canvas.px, sizeof canvas.px);
+}
+
+void cat_set_style(CatState *c, int style) {
+    c->style = style == CAT_STYLE_CARTOON ? CAT_STYLE_CARTOON : CAT_STYLE_PIXEL;
+}
+
+void cat_render_scaled(const CatState *c, uint8_t *rgba, int scale) {
+    Pose pose;
+    if (scale < 1) scale = 1;
+    make_pose(c, &pose);
+    if (pose.style == CAT_STYLE_CARTOON) {
+        Smooth sm;
+        memset(&sm, 0, sizeof sm);
+        sm.px = rgba;
+        sm.w = W * scale;
+        sm.h = H * scale;
+        sm.s = (float)scale;
+        render_cartoon(&pose, &sm);
+    } else {
+        Image canvas;
+        int x, y, w = W * scale;
+        render_pose(&pose, &canvas);
+        for (y = 0; y < H * scale; y++) {
+            uint8_t *out = rgba + (size_t)y * w * 4;
+            const uint8_t *row = canvas.px + (y / scale) * W * 4;
+            for (x = 0; x < w; x++) memcpy(out + x * 4, row + (x / scale) * 4, 4);
+        }
+    }
 }
 
 void cat_render_icon(uint8_t *rgba) {

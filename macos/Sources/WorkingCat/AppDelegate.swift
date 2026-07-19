@@ -39,6 +39,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { defaults.set(newValue, forKey: "bubbles") }
     }
 
+    private var cartoon: Bool {
+        get { defaults.bool(forKey: "cartoon") }
+        set { defaults.set(newValue, forKey: "cartoon") }
+    }
+
     private var fullKeyboard: Bool {
         get { defaults.bool(forKey: "fullKeyboard") }
         set { defaults.set(newValue, forKey: "fullKeyboard") }
@@ -175,6 +180,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cat_set_left_handed(cat, leftHanded ? 1 : 0)
         cat_set_keyboard(cat, Int32(fullKeyboard ? CAT_KEYBOARD_FULL : CAT_KEYBOARD_SIMPLE))
         cat_set_bubbles(cat, bubbles ? 1 : 0)
+        cat_set_style(cat, Int32(cartoon ? CAT_STYLE_CARTOON : CAT_STYLE_PIXEL))
+        catView?.needsDisplay = true
     }
 
     // MARK: - Menu
@@ -211,6 +218,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let sizeItem = NSMenuItem(title: Strings.size, action: nil, keyEquivalent: "")
         sizeItem.submenu = sizeMenu
         menu.addItem(sizeItem)
+
+        let styleMenu = NSMenu()
+        for (title, isCartoon) in [(Strings.stylePixel, false), (Strings.styleCartoon, true)] {
+            let item = NSMenuItem(title: title, action: #selector(chooseStyle(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = isCartoon ? 1 : 0
+            item.state = isCartoon == cartoon ? .on : .off
+            styleMenu.addItem(item)
+        }
+        let styleItem = NSMenuItem(title: Strings.style, action: nil, keyEquivalent: "")
+        styleItem.submenu = styleMenu
+        menu.addItem(styleItem)
 
         let keyboardMenu = NSMenu()
         for (title, full) in [(Strings.keyboardSimple, false), (Strings.keyboardFull, true)] {
@@ -254,6 +273,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.setFrame(NSRect(x: old.midX - size.width / 2, y: old.minY, width: size.width, height: size.height),
                        display: true)
         savePosition()
+    }
+
+    @objc private func chooseStyle(_ sender: NSMenuItem) {
+        cartoon = sender.tag == 1
+        applyCatSettings()
     }
 
     @objc private func chooseKeyboard(_ sender: NSMenuItem) {
