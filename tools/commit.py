@@ -5,7 +5,9 @@ Rule:
   * the very first commit is dated 2026-06-28, 12:00 local time;
   * every next commit goes to the nearest calendar day after the previous
     commit on which the GitHub profile has no contributions at all
-    (days with any activity are skipped); the time is always 12:00.
+    (days with any activity are skipped); the time is always 12:00;
+  * once no such free day is left before today, commits simply take the next
+    calendar day after the previous commit, one day per commit.
 
 Usage (everything that is not an option of this script goes to `git commit`):
   python3 tools/commit.py -m "Add something"
@@ -79,11 +81,14 @@ def next_commit_day(offline: bool) -> dt.date:
         except Exception as error:  # network trouble, layout change, ...
             sys.exit(f"Could not read the GitHub contribution calendar: {error}\n"
                      "Re-run with --offline to just take the next calendar day.")
+    first_candidate = day
     while day in busy:
         day += dt.timedelta(days=1)
+    if day > today:  # no free days left: one commit per calendar day
+        day = first_candidate
+        print("no free days left before today, taking the next calendar day")
     if day > today:
-        sys.exit(f"The next free day would be {day}, which is in the future. "
-                 "There are no free days left before today; not committing.")
+        sys.exit(f"The next day would be {day}, which is in the future; not committing.")
     return day
 
 
