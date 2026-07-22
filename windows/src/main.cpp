@@ -604,6 +604,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
 
     g.keyboardHook = SetWindowsHookExW(WH_KEYBOARD_LL, KeyboardHook, instance, 0);
     g.mouseHook = SetWindowsHookExW(WH_MOUSE_LL, MouseHook, instance, 0);
+    cat_set_keyboard_blocked(g.cat, g.keyboardHook ? 0 : 1);
     SetTimer(g.hwnd, kTimerId, 16, nullptr);
 
     MSG msg;

@@ -151,6 +151,7 @@ typedef struct {
     int wheel;                    /* 0 idle, 1 or 2 rolling */
     int eyes, look_x, look_y;
     int smile;                    /* being petted */
+    int blocked;                  /* the app cannot see the keyboard */
     int tail;
     int zzz;                      /* 0 awake, else number of Z's */
     PoseBubble bubbles[MAX_BUBBLES];
@@ -187,6 +188,7 @@ struct CatState {
     Bubble bubbles[MAX_BUBBLES];
     int bubble_count;
     int bubbles_on, pc_labels;
+    int keyboard_blocked;
 
     Pose last_pose;
 };
@@ -769,6 +771,18 @@ static void draw_arm(Image *dst, Image *layer, float sx, float sy, int px, int p
     put(dst, px + 1, py + 2, C_OUT);
 }
 
+/* A small padlock: the app has no access to the keyboard. */
+static void draw_lock(Image *dst, Image *layer, int x, int y) {
+    clear(layer);
+    fill_rect(layer, x + 2, y, x + 4, y, C_KEY);
+    fill_rect(layer, x + 1, y + 1, x + 1, y + 3, C_KEY);
+    fill_rect(layer, x + 5, y + 1, x + 5, y + 3, C_KEY);
+    fill_rect(layer, x, y + 4, x + 6, y + 8, C_HOT);
+    fill_rect(layer, x, y + 8, x + 6, y + 8, C_HOT_S);
+    fill_rect(layer, x + 3, y + 5, x + 3, y + 6, C_OUT);
+    composite(dst, layer, C_OUT);
+}
+
 /* A "Z" of size n x n (n >= 4). */
 static void draw_z(Image *layer, int x, int y, int n) {
     int i;
@@ -1121,6 +1135,15 @@ static void toon_arm(Smooth *c, float sx, float sy, int px, int py) {
     sm_capsule(c, x + 0.95f, y + 1.4f, x + 1.05f, y + 2.6f, 0.18f, 0.0f, C_OUT);
 }
 
+static void toon_lock(Smooth *c, float x, float y) {
+    sm_curve(c, x + 1.6f, y + 5.0f, x + 3.5f, y - 2.0f, x + 5.4f, y + 5.0f, 0.6f + OUTLINE_W, C_OUT);
+    sm_curve(c, x + 1.6f, y + 5.0f, x + 3.5f, y - 2.0f, x + 5.4f, y + 5.0f, 0.6f, C_KEY);
+    sm_rrect(c, x, y + 4.0f, x + 7.0f, y + 9.0f, 1.0f, OUTLINE_W, C_OUT);
+    sm_rrect(c, x, y + 4.0f, x + 7.0f, y + 9.0f, 1.0f, 0.0f, C_HOT);
+    sm_ellipse(c, x + 3.5f, y + 5.9f, 0.75f, 0.75f, 0.0f, C_OUT);
+    sm_capsule(c, x + 3.5f, y + 5.9f, x + 3.5f, y + 7.6f, 0.32f, 0.0f, C_OUT);
+}
+
 static void toon_z(Smooth *c, float x, float y, float n) {
     int pass;
     for (pass = 0; pass < 2; pass++) {
@@ -1210,6 +1233,7 @@ static void render_cartoon(const Pose *p, Smooth *c) {
     toon_keyboard(c, &L, p->keys);
     toon_mouse(c, &L, p);
     for (i = 0; i < 2; i++) toon_arm(c, L.shoulder_x[i], SHOULDER_Y, p->paw_x[i], p->paw_y[i]);
+    if (p->blocked) toon_lock(c, (L.keyboard.x0 + L.keyboard.x1) * 0.5f - 3.0f, (float)DEVICE_Y1 - 6.0f);
 
     if (p->zzz) {
         sm_origin(c, (float)L.cat_ox, (float)TOP);
@@ -1304,6 +1328,7 @@ static void make_pose(const CatState *c, Pose *p) {
     Layout L = layout_of(c);
     memset(p, 0, sizeof *p);
     p->style = c->style;
+    p->blocked = c->keyboard_blocked;
     p->left_handed = c->left_handed;
     p->full = c->full_keyboard;
     p->mouse_x = (int)floorf(c->mouse_x + 0.5f);
@@ -1367,6 +1392,7 @@ static void render_pose(const Pose *p, Image *canvas) {
     draw_keyboard(canvas, &layer, &L, p->keys);
     draw_mouse(canvas, &layer, &L, p);
     for (i = 0; i < 2; i++) draw_arm(canvas, &layer, L.shoulder_x[i], SHOULDER_Y, p->paw_x[i], p->paw_y[i]);
+    if (p->blocked) draw_lock(canvas, &layer, (L.keyboard.x0 + L.keyboard.x1) / 2 - 3, DEVICE_Y1 - 6);
 
     if (p->zzz) {
         origin(canvas, &layer, L.cat_ox, TOP);
@@ -1487,6 +1513,8 @@ void cat_set_bubbles(CatState *c, int on) {
 }
 
 void cat_set_pc_labels(CatState *c, int on) { c->pc_labels = on != 0; }
+
+void cat_set_keyboard_blocked(CatState *c, int blocked) { c->keyboard_blocked = blocked != 0; }
 
 void cat_key(CatState *c, int key_id, int down, float x, int row) {
     cat_key_named(c, key_id, down, x, row, NULL);

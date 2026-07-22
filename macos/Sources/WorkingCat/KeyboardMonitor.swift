@@ -17,12 +17,19 @@ final class KeyboardMonitor {
 
     var hasAccess: Bool { tap != nil }
 
-    /// Starts listening; if permission is missing, asks for it once and keeps
-    /// retrying quietly until the user grants it in System Settings.
+    /// Starts listening; if permission is missing, asks for it, opens the right
+    /// page of System Settings the first time, and keeps retrying quietly until
+    /// the user grants it. Meanwhile the cat shows a padlock on its keyboard.
     func start() {
         if createTap() { return }
+        report("waiting for Input Monitoring permission")
         log.notice("no Input Monitoring permission yet, asking and waiting for it")
         if !CGPreflightListenEventAccess() { CGRequestListenEventAccess() }
+        let defaults = UserDefaults.standard
+        if !defaults.bool(forKey: "openedInputMonitoringSettings") {
+            defaults.set(true, forKey: "openedInputMonitoringSettings")
+            openSettings()
+        }
         retryTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] timer in
             guard let self else { return timer.invalidate() }
             if self.createTap() { timer.invalidate() }
@@ -49,12 +56,23 @@ final class KeyboardMonitor {
             eventsOfInterest: mask,
             callback: keyboardTapCallback,
             userInfo: Unmanaged.passUnretained(self).toOpaque()
-        ) else { return false }
+        ) else {
+            report("permission granted, but the keyboard tap could not be created")
+            return false
+        }
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
         self.tap = tap
+        report("active")
         return true
+    }
+
+    /// Shows the state on the cat (padlock) and keeps it in the app's defaults,
+    /// where `defaults read io.github.satans-victory.the-working-cat` shows it.
+    private func report(_ status: String) {
+        cat_set_keyboard_blocked(cat, tap == nil ? 1 : 0)
+        UserDefaults.standard.set(status, forKey: "keyboardStatus")
     }
 
     fileprivate func handle(type: CGEventType, event: CGEvent) {

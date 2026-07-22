@@ -85,6 +85,9 @@ void cat_set_bubbles(CatState *cat, int on);
 /* Name modifier keys the Windows way (Ctrl, Win, Alt, Backspace) in key bubbles. */
 void cat_set_pc_labels(CatState *cat, int on);
 
+/* 1: the app cannot see the keyboard (no permission) - a padlock appears on it. */
+void cat_set_keyboard_blocked(CatState *cat, int blocked);
+
 /* Cursor position on its screen, 0..1, (0, 0) = top-left corner. */
 void cat_mouse_move(CatState *cat, float x, float y);
 
