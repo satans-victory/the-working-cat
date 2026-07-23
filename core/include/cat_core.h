@@ -118,6 +118,17 @@ int cat_tick(CatState *cat, double dt);
 #define CAT_STYLE_CARTOON 1 /* smooth cartoon drawn at the final resolution */
 void cat_set_style(CatState *cat, int style);
 
+/* Coat colours. */
+#define CAT_COAT_GINGER 0 /* default */
+#define CAT_COAT_GREY_TABBY 1
+#define CAT_COAT_BLACK 2
+#define CAT_COAT_TUXEDO 3
+#define CAT_COAT_WHITE 4
+#define CAT_COAT_SIAMESE 5
+#define CAT_COAT_CALICO 6
+#define CAT_COAT_COUNT 7
+void cat_set_coat(CatState *cat, int coat);
+
 /* Render (CAT_WIDTH * scale) x (CAT_HEIGHT * scale) pixels, 4 bytes each:
    R, G, B, A (straight alpha), ready to show 1:1 on screen. */
 void cat_render_scaled(const CatState *cat, uint8_t *rgba, int scale);

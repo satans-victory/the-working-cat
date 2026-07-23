@@ -53,6 +53,7 @@ enum Command : UINT {
     kCmdBubbles = 206,
     kCmdStylePixel = 207,
     kCmdStyleCartoon = 208,
+    kCmdCoatBase = 300, // + CAT_COAT_*
 };
 
 struct App {
@@ -71,6 +72,7 @@ struct App {
     bool fullKeyboard = false;
     bool bubbles = true;
     bool cartoon = false;
+    int coat = CAT_COAT_GINGER;
 
     bool dragging = false;
     bool petting = false;
@@ -386,6 +388,7 @@ void ApplyCatSettings() {
     cat_set_keyboard(g.cat, g.fullKeyboard ? CAT_KEYBOARD_FULL : CAT_KEYBOARD_SIMPLE);
     cat_set_bubbles(g.cat, g.bubbles ? 1 : 0);
     cat_set_style(g.cat, g.cartoon ? CAT_STYLE_CARTOON : CAT_STYLE_PIXEL);
+    cat_set_coat(g.cat, g.coat);
 }
 
 void HandleCommand(UINT command) {
@@ -404,6 +407,11 @@ void HandleCommand(UINT command) {
         g.fullKeyboard = command == kCmdKeyboardFull;
         ApplyCatSettings();
         WriteSetting(L"FullKeyboard", g.fullKeyboard ? 1 : 0);
+    } else if (command >= kCmdCoatBase && command < kCmdCoatBase + CAT_COAT_COUNT) {
+        g.coat = static_cast<int>(command - kCmdCoatBase);
+        ApplyCatSettings();
+        WriteSetting(L"Coat", static_cast<DWORD>(g.coat));
+        Render();
     } else if (command == kCmdStylePixel || command == kCmdStyleCartoon) {
         g.cartoon = command == kCmdStyleCartoon;
         ApplyCatSettings();
@@ -432,6 +440,15 @@ void ShowMenu() {
                 Text(L"Pixel", L"Пиксельный"));
     AppendMenuW(styleMenu, MF_STRING | (g.cartoon ? MF_CHECKED : MF_UNCHECKED), kCmdStyleCartoon,
                 Text(L"Cartoon", L"Мультяшный"));
+    static const wchar_t *const coatsEn[CAT_COAT_COUNT] = {L"Ginger", L"Grey tabby", L"Black", L"Tuxedo",
+                                                            L"White", L"Siamese", L"Calico"};
+    static const wchar_t *const coatsRu[CAT_COAT_COUNT] = {L"Рыжий", L"Серый полосатый", L"Чёрный", L"Смокинг",
+                                                            L"Белый", L"Сиамский", L"Трёхцветный"};
+    HMENU coatMenu = CreatePopupMenu();
+    for (int i = 0; i < CAT_COAT_COUNT; ++i) {
+        AppendMenuW(coatMenu, MF_STRING | (i == g.coat ? MF_CHECKED : MF_UNCHECKED), kCmdCoatBase + i,
+                    Text(coatsEn[i], coatsRu[i]));
+    }
     HMENU keyboardMenu = CreatePopupMenu();
     AppendMenuW(keyboardMenu, MF_STRING | (g.fullKeyboard ? MF_UNCHECKED : MF_CHECKED), kCmdKeyboardSimple,
                 Text(L"Simple", L"Упрощённая"));
@@ -440,6 +457,7 @@ void ShowMenu() {
     HMENU menu = CreatePopupMenu();
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(sizeMenu), Text(L"Size", L"Размер"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(styleMenu), Text(L"Style", L"Стиль"));
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(coatMenu), Text(L"Coat", L"Окрас"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(keyboardMenu), Text(L"Keyboard", L"Клавиатура"));
     AppendMenuW(menu, MF_STRING | (g.leftHanded ? MF_CHECKED : MF_UNCHECKED), kCmdLeftHanded,
                 Text(L"Left-handed", L"Левша"));
@@ -571,6 +589,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     g.fullKeyboard = ReadSetting(L"FullKeyboard", 0) != 0;
     g.bubbles = ReadSetting(L"Bubbles", 1) != 0;
     g.cartoon = ReadSetting(L"Cartoon", 0) != 0;
+    g.coat = static_cast<int>(ReadSetting(L"Coat", CAT_COAT_GINGER));
+    if (g.coat < 0 || g.coat >= CAT_COAT_COUNT) g.coat = CAT_COAT_GINGER;
     cat_set_pc_labels(g.cat, 1);
     ApplyCatSettings();
 

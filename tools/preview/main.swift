@@ -166,6 +166,29 @@ func writeFrames(to dir: URL, scale: Int = 6) throws {
     }
 }
 
+/// All coats side by side, in both styles: preview-coats.png and preview-coats-pixel.png.
+func writeCoats(to dir: URL, scale: Int = 4) throws {
+    let w = Int(CAT_WIDTH) * scale, h = Int(CAT_HEIGHT) * scale, gap = 4 * scale
+    let count = Int(CAT_COAT_COUNT), columns = 4, rows = (count + columns - 1) / columns
+    for (style, suffix) in [(Int32(CAT_STYLE_CARTOON), ""), (Int32(CAT_STYLE_PIXEL), "-pixel")] {
+        var sheet = Bitmap(width: w * columns + gap * (columns + 1), height: h * rows + gap * (rows + 1))
+        sheet.fill(0x2E, 0x34, 0x40)
+        for i in 0..<count {
+            let cat = cat_create(7)!
+            cat_set_coat(cat, Int32(i))
+            cat_set_bubbles(cat, 0)
+            cat_mouse_move(cat, 0.5, 0.5)
+            tick(cat, seconds: 0.5)
+            if i == 3 { cat_pet(cat, 1) }
+            cat_key(cat, 1, 1, 5.25, Int32(CAT_ROW_HOME))
+            tick(cat, seconds: 0.05)
+            sheet.draw(render(cat, style: style, scale: scale), at: gap + (i % columns) * (w + gap), gap + (i / columns) * (h + gap))
+            cat_destroy(cat)
+        }
+        try sheet.writePNG(to: dir.appendingPathComponent("preview-coats\(suffix).png"))
+    }
+}
+
 func writeIcons(to dir: URL) throws {
     var base = Bitmap(width: Int(CAT_ICON_SIZE), height: Int(CAT_ICON_SIZE))
     cat_render_icon(&base.rgba)
@@ -207,4 +230,9 @@ guard args.count == 3, ["frames", "icons"].contains(args[1]) else {
 }
 let out = URL(fileURLWithPath: args[2], isDirectory: true)
 try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-if args[1] == "frames" { try writeFrames(to: out) } else { try writeIcons(to: out) }
+if args[1] == "frames" {
+    try writeFrames(to: out)
+    try writeCoats(to: out)
+} else {
+    try writeIcons(to: out)
+}

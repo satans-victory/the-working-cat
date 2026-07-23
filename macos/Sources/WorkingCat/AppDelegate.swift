@@ -44,6 +44,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { defaults.set(newValue, forKey: "cartoon") }
     }
 
+    private var coat: Int {
+        get {
+            let value = defaults.integer(forKey: "coat")
+            return (0..<Int(CAT_COAT_COUNT)).contains(value) ? value : 0
+        }
+        set { defaults.set(newValue, forKey: "coat") }
+    }
+
     private var fullKeyboard: Bool {
         get { defaults.bool(forKey: "fullKeyboard") }
         set { defaults.set(newValue, forKey: "fullKeyboard") }
@@ -181,6 +189,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cat_set_keyboard(cat, Int32(fullKeyboard ? CAT_KEYBOARD_FULL : CAT_KEYBOARD_SIMPLE))
         cat_set_bubbles(cat, bubbles ? 1 : 0)
         cat_set_style(cat, Int32(cartoon ? CAT_STYLE_CARTOON : CAT_STYLE_PIXEL))
+        cat_set_coat(cat, Int32(coat))
         catView?.needsDisplay = true
     }
 
@@ -231,6 +240,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         styleItem.submenu = styleMenu
         menu.addItem(styleItem)
 
+        let coatMenu = NSMenu()
+        for (index, title) in Strings.coats.enumerated() {
+            let item = NSMenuItem(title: title, action: #selector(chooseCoat(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index
+            item.state = index == coat ? .on : .off
+            coatMenu.addItem(item)
+        }
+        let coatItem = NSMenuItem(title: Strings.coat, action: nil, keyEquivalent: "")
+        coatItem.submenu = coatMenu
+        menu.addItem(coatItem)
+
         let keyboardMenu = NSMenu()
         for (title, full) in [(Strings.keyboardSimple, false), (Strings.keyboardFull, true)] {
             let item = NSMenuItem(title: title, action: #selector(chooseKeyboard(_:)), keyEquivalent: "")
@@ -277,6 +298,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func chooseStyle(_ sender: NSMenuItem) {
         cartoon = sender.tag == 1
+        applyCatSettings()
+    }
+
+    @objc private func chooseCoat(_ sender: NSMenuItem) {
+        coat = sender.tag
         applyCatSettings()
     }
 
