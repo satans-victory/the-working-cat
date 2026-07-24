@@ -43,6 +43,37 @@ final class KeyboardMonitor {
         }
     }
 
+    /// "Allow Keyboard Access…" from the menu. An entry left in Input Monitoring by
+    /// an older, differently signed build looks enabled but no longer matches, and
+    /// macOS then neither grants access nor asks again. So the cat first forgets
+    /// its own entry (only this app's, via tccutil), then asks macOS afresh.
+    func requestAccess() {
+        guard tap == nil else { return }
+        if let bundleID = Bundle.main.bundleIdentifier {
+            let reset = Process()
+            reset.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+            reset.arguments = ["reset", "ListenEvent", bundleID]
+            try? reset.run()
+            reset.waitUntilExit()
+            log.notice("reset Input Monitoring entry: exit \(reset.terminationStatus, privacy: .public)")
+        }
+        UserDefaults.standard.removeObject(forKey: "relaunchedForKeyboard")
+        openSettings()
+    }
+
+    /// macOS sometimes gives an already running app the permission but not the
+    /// event tap; a fresh start fixes that. Done at most once per grant.
+    private func relaunchOnce() {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: "relaunchedForKeyboard") else { return }
+        defaults.set(true, forKey: "relaunchedForKeyboard")
+        let config = NSWorkspace.OpenConfiguration()
+        config.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, _ in
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+        }
+    }
+
     private func createTap() -> Bool {
         if tap != nil { return true }
         guard CGPreflightListenEventAccess() else { return false }
@@ -58,12 +89,14 @@ final class KeyboardMonitor {
             userInfo: Unmanaged.passUnretained(self).toOpaque()
         ) else {
             report("permission granted, but the keyboard tap could not be created")
+            relaunchOnce()
             return false
         }
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
         self.tap = tap
+        UserDefaults.standard.removeObject(forKey: "relaunchedForKeyboard")
         report("active")
         return true
     }

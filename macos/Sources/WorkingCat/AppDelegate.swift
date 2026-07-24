@@ -327,6 +327,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func allowKeyboard() {
-        keyboard.openSettings()
+        keyboard.requestAccess()
     }
 }
