@@ -18,7 +18,7 @@ enum Strings {
     static let coats = [
         pick("Ginger", "Рыжий"), pick("Grey Tabby", "Серый полосатый"), pick("Black", "Чёрный"),
         pick("Tuxedo", "Смокинг"), pick("White", "Белый"), pick("Siamese", "Сиамский"),
-        pick("Calico", "Трёхцветный"),
+        pick("Vantablack", "Ванта-чёрный"), pick("Calico", "Трёхцветный"),
     ]
     static let keyboard = pick("Keyboard", "Клавиатура")
     static let keyboardSimple = pick("Simple", "Упрощённая")

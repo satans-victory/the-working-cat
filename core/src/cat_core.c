@@ -42,30 +42,34 @@
 typedef struct {
     uint32_t fur, stripe, muzzle, chest, paw, leg, tail, tail_tip, ear_l, ear_r;
     uint32_t iris, mouth, whisker, patch_a, patch_b;
+    uint32_t outline, inner_ear, nose, blush;
 } Coat;
 
 static const Coat COATS[CAT_COAT_COUNT] = {
     /* ginger */
     {0xF5A65Bu, 0xD98340u, 0xFFF6ECu, 0xFFF6ECu, 0xFFF6ECu, 0xF5A65Bu, 0xF5A65Bu, 0xD98340u, 0xF5A65Bu, 0xF5A65Bu,
-     0, C_OUT, C_OUT, 0, 0},
+     0, C_OUT, C_OUT, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK},
     /* grey tabby */
     {0xA7ACB5u, 0x6C727Cu, 0xF4F4F6u, 0xF4F4F6u, 0xF4F4F6u, 0xA7ACB5u, 0xA7ACB5u, 0x6C727Cu, 0xA7ACB5u, 0xA7ACB5u,
-     0, C_OUT, C_OUT, 0, 0},
+     0, C_OUT, C_OUT, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK},
     /* black */
     {0x47414Fu, 0, 0x5B5463u, 0x5B5463u, 0x47414Fu, 0x47414Fu, 0x47414Fu, 0x47414Fu, 0x47414Fu, 0x47414Fu,
-     0xDCCF4Au, 0xD9D2DEu, 0xD9D2DEu, 0, 0},
+     0xDCCF4Au, 0xD9D2DEu, 0xD9D2DEu, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK},
     /* tuxedo */
     {0x47414Fu, 0, 0xFFF6ECu, 0xFFF6ECu, 0xFFF6ECu, 0x47414Fu, 0x47414Fu, 0x47414Fu, 0x47414Fu, 0x47414Fu,
-     0xB9D35Au, C_OUT, 0xD9D2DEu, 0, 0},
+     0xB9D35Au, C_OUT, 0xD9D2DEu, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK},
     /* white */
     {0xF8F5F0u, 0, 0xFFFFFFu, 0xFFFFFFu, 0xFFFFFFu, 0xF8F5F0u, 0xF8F5F0u, 0xE4DDD3u, 0xF8F5F0u, 0xF8F5F0u,
-     0x80B5E8u, C_OUT, C_OUT, 0, 0},
+     0x80B5E8u, C_OUT, C_OUT, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK},
     /* siamese: cream with dark points */
     {0xF1E4CFu, 0, 0xC9A887u, 0xF8EFE1u, 0x6E4F3Eu, 0x7D5C47u, 0x6E4F3Eu, 0x57402Fu, 0x6E4F3Eu, 0x6E4F3Eu,
-     0x6FA8DCu, C_OUT, C_OUT, 0, 0},
+     0x6FA8DCu, C_OUT, C_OUT, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK},
+    /* vantablack: as black as the middle of a black hole, absorbs all light */
+    {0x000000u, 0, 0x000000u, 0x000000u, 0x000000u, 0x000000u, 0x000000u, 0x000000u, 0x000000u, 0x000000u,
+     0xD8FF3Cu, 0x000000u, 0x000000u, 0, 0, 0x000000u, 0x000000u, 0x000000u, 0x000000u},
     /* calico: white with ginger and black patches */
     {0xFFF8F0u, 0, 0xFFFFFFu, 0xFFFFFFu, 0xFFFFFFu, 0xFFF8F0u, 0xF5A65Bu, 0x47414Fu, 0xF5A65Bu, 0x47414Fu,
-     0, C_OUT, C_OUT, 0xF5A65Bu, 0x47414Fu},
+     0, C_OUT, C_OUT, 0xF5A65Bu, 0x47414Fu, C_OUT, C_PINK, C_PINK, C_PINK},
 };
 
 /* The coat being drawn (set by the renderers). */
@@ -391,7 +395,7 @@ static void draw_tail(Image *dst, Image *layer, int sway) {
     for (i = 0; i < 3; i++)
         fill_capsule(layer, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], 2.3f, coat->tail);
     fill_ellipse(layer, pts[3][0], pts[3][1], 2.6f, 2.6f, coat->tail_tip);
-    composite(dst, layer, C_OUT);
+    composite(dst, layer, coat->outline);
 }
 
 /* Paint an ellipse only over pixels the layer already has (coat patches). */
@@ -408,7 +412,7 @@ static void draw_body(Image *dst, Image *layer) {
     clear(layer);
     fill_ellipse(layer, 40.0f, 38.0f, 14.0f, 12.0f, coat->fur);
     if (coat->patch_a) paint_patch(layer, 50.0f, 35.0f, 6.0f, 5.0f, coat->patch_a);
-    composite(dst, layer, C_OUT);
+    composite(dst, layer, coat->outline);
     fill_ellipse(dst, 40.0f, 33.5f, 6.5f, 5.5f, coat->chest);
 }
 
@@ -443,11 +447,11 @@ static void draw_head(Image *dst, Image *layer, int eyes, int look_x, int look_y
         paint_patch(layer, 31.0f, 9.0f, 8.5f, 7.0f, coat->patch_a);
         paint_patch(layer, 51.0f, 8.0f, 6.5f, 5.5f, coat->patch_b);
     }
-    composite(dst, layer, C_OUT);
+    composite(dst, layer, coat->outline);
 
     /* inner ears */
-    fill_triangle(dst, 27.8f, 10.5f, 28.8f, 4.5f, 33.5f, 8.2f, C_PINK);
-    fill_triangle(dst, 52.2f, 10.5f, 51.2f, 4.5f, 46.5f, 8.2f, C_PINK);
+    fill_triangle(dst, 27.8f, 10.5f, 28.8f, 4.5f, 33.5f, 8.2f, coat->inner_ear);
+    fill_triangle(dst, 52.2f, 10.5f, 51.2f, 4.5f, 46.5f, 8.2f, coat->inner_ear);
 
     if (coat->stripe) {
         fill_rect(dst, 39, 7, 40, 9, coat->stripe);
@@ -461,10 +465,10 @@ static void draw_head(Image *dst, Image *layer, int eyes, int look_x, int look_y
 
     /* muzzle, blush, nose, mouth */
     fill_ellipse(dst, 40.0f, 22.6f, 5.6f, 3.6f, coat->muzzle);
-    fill_rect(dst, smile ? 28 : 29, 21, 30, 21, C_PINK);
-    fill_rect(dst, 49, 21, smile ? 51 : 50, 21, C_PINK);
-    fill_rect(dst, 38, 20, 41, 20, C_PINK);
-    fill_rect(dst, 39, 21, 40, 21, C_PINK);
+    fill_rect(dst, smile ? 28 : 29, 21, 30, 21, coat->blush);
+    fill_rect(dst, 49, 21, smile ? 51 : 50, 21, coat->blush);
+    fill_rect(dst, 38, 20, 41, 20, coat->nose);
+    fill_rect(dst, 39, 21, 40, 21, coat->nose);
     if (smile) { /* open happy mouth with a tongue */
         fill_rect(dst, 37, 22, 42, 22, C_OUT);
         put(dst, 37, 23, C_OUT);
@@ -817,9 +821,9 @@ static void draw_arm(Image *dst, Image *layer, float sx, float sy, int px, int p
     clear(layer);
     fill_capsule(layer, sx, sy, px + 0.5f, py + 0.5f, 2.6f, coat->leg);
     fill_ellipse(layer, px + 0.5f, py + 0.5f, 3.2f, 3.0f, coat->paw);
-    composite(dst, layer, C_OUT);
-    put(dst, px - 1, py + 2, C_OUT);
-    put(dst, px + 1, py + 2, C_OUT);
+    composite(dst, layer, coat->outline);
+    put(dst, px - 1, py + 2, coat->outline);
+    put(dst, px + 1, py + 2, coat->outline);
 }
 
 /* A small padlock: the app has no access to the keyboard. */
@@ -852,6 +856,7 @@ static void draw_z(Image *layer, int x, int y, int n) {
  */
 
 #define OUTLINE_W 0.55f
+#define INK 0xFF000000u /* "outline colour": resolved by the style when drawn */
 
 typedef struct {
     uint8_t *px;
@@ -860,6 +865,7 @@ typedef struct {
     float ox, oy;         /* drawing offset, picture pixels */
     float clip[4];        /* x0, y0, x1, y1 in picture pixels (after the offset) */
     float alpha;          /* opacity of what is drawn */
+    uint32_t ink;         /* what INK means for the part being drawn */
 } Smooth;
 
 typedef float (*SdfFn)(const float *k, float x, float y);
@@ -888,7 +894,11 @@ static void sm_shape(Smooth *c, SdfFn f, const float *k, float bx0, float by0, f
     int x0 = (int)floorf((bx0 - pad + c->ox) * c->s) - 1, x1 = (int)ceilf((bx1 + pad + c->ox) * c->s) + 1;
     int y0 = (int)floorf((by0 - pad + c->oy) * c->s) - 1, y1 = (int)ceilf((by1 + pad + c->oy) * c->s) + 1;
     int x, y;
-    int r = (int)(color >> 16) & 255, g = (int)(color >> 8) & 255, b = (int)color & 255;
+    int r, g, b;
+    if (color == INK) color = c->ink;
+    r = (int)(color >> 16) & 255;
+    g = (int)(color >> 8) & 255;
+    b = (int)color & 255;
     if (x0 < 0) x0 = 0;
     if (y0 < 0) y0 = 0;
     if (x1 > c->w - 1) x1 = c->w - 1;
@@ -1011,6 +1021,9 @@ static void spline(const float (*p)[2], int n, float t, float *x, float *y) {
     *y = out[1];
 }
 
+/* Coat line colours equal to the outline colour follow the style's ink. */
+static uint32_t ink_or(uint32_t color) { return color == C_OUT ? INK : color; }
+
 static void toon_tail(Smooth *c, int sway) {
     float pts[4][2];
     int pass, i;
@@ -1025,11 +1038,11 @@ static void toon_tail(Smooth *c, int sway) {
         for (i = 1; i <= steps; i++) {
             float x, y;
             spline((const float (*)[2])pts, 4, 3.0f * (float)i / (float)steps, &x, &y);
-            sm_capsule(c, px, py, x, y, 2.3f, g, pass ? coat->tail : C_OUT);
+            sm_capsule(c, px, py, x, y, 2.3f, g, pass ? coat->tail : INK);
             px = x;
             py = y;
         }
-        sm_ellipse(c, pts[3][0], pts[3][1], 2.6f, 2.6f, g, pass ? coat->tail_tip : C_OUT);
+        sm_ellipse(c, pts[3][0], pts[3][1], 2.6f, 2.6f, g, pass ? coat->tail_tip : INK);
     }
 }
 
@@ -1047,7 +1060,7 @@ static void sm_patch(Smooth *c, float cx, float cy, float rx, float ry, float hx
 }
 
 static void toon_body(Smooth *c) {
-    sm_ellipse(c, 40.0f, 38.0f, 14.0f, 12.0f, OUTLINE_W, C_OUT);
+    sm_ellipse(c, 40.0f, 38.0f, 14.0f, 12.0f, OUTLINE_W, INK);
     sm_ellipse(c, 40.0f, 38.0f, 14.0f, 12.0f, 0.0f, coat->fur);
     if (coat->patch_a) sm_patch(c, 50.0f, 35.0f, 6.0f, 5.0f, 40.0f, 38.0f, 14.0f, 12.0f, coat->patch_a);
     sm_ellipse(c, 40.0f, 33.5f, 6.5f, 5.5f, 0.0f, coat->chest);
@@ -1072,16 +1085,16 @@ static void toon_head(Smooth *c, int eyes, int look_x, int look_y, int smile) {
     int pass;
     for (pass = 0; pass < 2; pass++) {
         float g = pass ? 0.0f : OUTLINE_W;
-        sm_triangle(c, 25.6f, 12.5f, 28.2f, 2.4f, 36.4f, 8.0f, g + 0.6f, pass ? coat->ear_l : C_OUT);
-        sm_triangle(c, 54.4f, 12.5f, 51.8f, 2.4f, 43.6f, 8.0f, g + 0.6f, pass ? coat->ear_r : C_OUT);
-        sm_ellipse(c, 40.0f, 17.0f, 15.0f, 11.6f, g, pass ? coat->fur : C_OUT);
+        sm_triangle(c, 25.6f, 12.5f, 28.2f, 2.4f, 36.4f, 8.0f, g + 0.6f, pass ? coat->ear_l : INK);
+        sm_triangle(c, 54.4f, 12.5f, 51.8f, 2.4f, 43.6f, 8.0f, g + 0.6f, pass ? coat->ear_r : INK);
+        sm_ellipse(c, 40.0f, 17.0f, 15.0f, 11.6f, g, pass ? coat->fur : INK);
     }
     if (coat->patch_a) {
         sm_patch(c, 31.0f, 9.0f, 8.5f, 7.0f, 40.0f, 17.0f, 15.0f, 11.6f, coat->patch_a);
         sm_patch(c, 51.0f, 8.0f, 6.5f, 5.5f, 40.0f, 17.0f, 15.0f, 11.6f, coat->patch_b);
     }
-    sm_triangle(c, 28.0f, 10.4f, 29.0f, 5.0f, 33.2f, 8.3f, 0.35f, C_PINK);
-    sm_triangle(c, 52.0f, 10.4f, 51.0f, 5.0f, 46.8f, 8.3f, 0.35f, C_PINK);
+    sm_triangle(c, 28.0f, 10.4f, 29.0f, 5.0f, 33.2f, 8.3f, 0.35f, coat->inner_ear);
+    sm_triangle(c, 52.0f, 10.4f, 51.0f, 5.0f, 46.8f, 8.3f, 0.35f, coat->inner_ear);
 
     if (coat->stripe) {
         sm_capsule(c, 40.0f, 6.9f, 40.0f, 9.4f, 0.55f, 0.0f, coat->stripe);
@@ -1098,38 +1111,38 @@ static void toon_head(Smooth *c, int eyes, int look_x, int look_y, int smile) {
     sm_ellipse(c, 40.0f, 24.0f, 2.4f, 1.9f, 0.0f, coat->muzzle);
 
     c->alpha = smile ? 0.9f : 0.55f;
-    sm_ellipse(c, 29.8f, 21.3f, smile ? 2.2f : 1.7f, 1.0f, 0.0f, C_PINK);
-    sm_ellipse(c, 50.2f, 21.3f, smile ? 2.2f : 1.7f, 1.0f, 0.0f, C_PINK);
+    sm_ellipse(c, 29.8f, 21.3f, smile ? 2.2f : 1.7f, 1.0f, 0.0f, coat->blush);
+    sm_ellipse(c, 50.2f, 21.3f, smile ? 2.2f : 1.7f, 1.0f, 0.0f, coat->blush);
     c->alpha = 1.0f;
 
-    sm_triangle(c, 38.6f, 20.1f, 41.4f, 20.1f, 40.0f, 21.4f, 0.55f, C_OUT);
-    sm_triangle(c, 38.6f, 20.1f, 41.4f, 20.1f, 40.0f, 21.4f, 0.3f, C_PINK);
+    sm_triangle(c, 38.6f, 20.1f, 41.4f, 20.1f, 40.0f, 21.4f, 0.55f, INK);
+    sm_triangle(c, 38.6f, 20.1f, 41.4f, 20.1f, 40.0f, 21.4f, 0.3f, coat->nose);
 
     if (smile) { /* open, happy mouth */
         sm_clip(c, 0.0f, 22.0f, (float)W, 40.0f);
-        sm_ellipse(c, 40.0f, 22.0f, 2.6f, 2.5f, 0.3f, C_OUT);
+        sm_ellipse(c, 40.0f, 22.0f, 2.6f, 2.5f, 0.3f, INK);
         sm_ellipse(c, 40.0f, 22.0f, 2.6f, 2.5f, 0.0f, C_EYE);
         sm_ellipse(c, 40.0f, 24.0f, 1.6f, 1.0f, 0.0f, C_PINK);
         sm_noclip(c);
-        sm_capsule(c, 37.4f, 22.0f, 42.6f, 22.0f, 0.28f, 0.0f, C_OUT);
+        sm_capsule(c, 37.4f, 22.0f, 42.6f, 22.0f, 0.28f, 0.0f, INK);
     } else { /* :3 */
-        sm_capsule(c, 40.0f, 21.5f, 40.0f, 22.5f, 0.24f, 0.0f, coat->mouth);
-        sm_curve(c, 40.0f, 22.5f, 39.3f, 23.6f, 38.0f, 22.8f, 0.24f, coat->mouth);
-        sm_curve(c, 40.0f, 22.5f, 40.7f, 23.6f, 42.0f, 22.8f, 0.24f, coat->mouth);
+        sm_capsule(c, 40.0f, 21.5f, 40.0f, 22.5f, 0.24f, 0.0f, ink_or(coat->mouth));
+        sm_curve(c, 40.0f, 22.5f, 39.3f, 23.6f, 38.0f, 22.8f, 0.24f, ink_or(coat->mouth));
+        sm_curve(c, 40.0f, 22.5f, 40.7f, 23.6f, 42.0f, 22.8f, 0.24f, ink_or(coat->mouth));
     }
 
     toon_eye(c, 33.0f + look_x * 0.8f, 16.5f + look_y * 0.8f, eyes);
     toon_eye(c, 47.0f + look_x * 0.8f, 16.5f + look_y * 0.8f, eyes);
 
-    sm_capsule(c, 34.0f, 23.2f, 22.2f, 22.0f, 0.18f, 0.0f, coat->whisker);
-    sm_capsule(c, 34.0f, 24.3f, 22.2f, 26.3f, 0.18f, 0.0f, coat->whisker);
-    sm_capsule(c, 46.0f, 23.2f, 57.8f, 22.0f, 0.18f, 0.0f, coat->whisker);
-    sm_capsule(c, 46.0f, 24.3f, 57.8f, 26.3f, 0.18f, 0.0f, coat->whisker);
+    sm_capsule(c, 34.0f, 23.2f, 22.2f, 22.0f, 0.18f, 0.0f, ink_or(coat->whisker));
+    sm_capsule(c, 34.0f, 24.3f, 22.2f, 26.3f, 0.18f, 0.0f, ink_or(coat->whisker));
+    sm_capsule(c, 46.0f, 23.2f, 57.8f, 22.0f, 0.18f, 0.0f, ink_or(coat->whisker));
+    sm_capsule(c, 46.0f, 24.3f, 57.8f, 26.3f, 0.18f, 0.0f, ink_or(coat->whisker));
 }
 
 static void toon_desk(Smooth *c) {
     float x1 = (float)W - 0.6f;
-    sm_rrect(c, 0.6f, 33.6f, x1, 59.4f, 1.6f, OUTLINE_W, C_OUT);
+    sm_rrect(c, 0.6f, 33.6f, x1, 59.4f, 1.6f, OUTLINE_W, INK);
     sm_rrect(c, 0.6f, 33.6f, x1, 59.4f, 1.6f, 0.0f, C_DESK);
     sm_clip(c, 0.0f, 51.0f, (float)W, 52.0f);
     sm_rrect(c, 0.6f, 33.6f, x1, 59.4f, 1.6f, 0.0f, C_DESK_L);
@@ -1146,7 +1159,7 @@ static void toon_keyboard(Smooth *c, const Layout *L, const uint32_t *lit) {
     int i, n = L->full ? full_count : simple_count;
     float x0 = L->keyboard.x0 + 0.6f, y0 = L->keyboard.y0 + 0.6f;
     float x1 = L->keyboard.x1 + 0.4f, y1 = L->keyboard.y1 + 0.4f;
-    sm_rrect(c, x0, y0, x1, y1, 1.3f, OUTLINE_W, C_OUT);
+    sm_rrect(c, x0, y0, x1, y1, 1.3f, OUTLINE_W, INK);
     sm_rrect(c, x0, y0, x1, y1, 1.3f, 0.0f, C_CASE);
     for (i = 0; i < n; i++) {
         const Key *k = layout_key(L, i);
@@ -1169,13 +1182,13 @@ static void toon_mouse(Smooth *c, const Layout *L, const Pose *p) {
     float px0 = L->pad.x0 + 0.6f, py0 = L->pad.y0 + 0.6f, px1 = L->pad.x1 + 0.4f, py1 = L->pad.y1 + 0.4f;
     uint32_t wheel = (p->wheel || (p->buttons & (1 << CAT_BUTTON_MIDDLE))) ? C_HOT : C_WHEEL;
 
-    sm_rrect(c, px0, py0, px1, py1, 1.5f, OUTLINE_W, C_OUT);
+    sm_rrect(c, px0, py0, px1, py1, 1.5f, OUTLINE_W, INK);
     sm_rrect(c, px0, py0, px1, py1, 1.5f, 0.0f, C_PAD);
     sm_clip(c, 0.0f, py0, (float)W, py0 + 1.2f);
     sm_rrect(c, px0, py0, px1, py1, 1.5f, 0.0f, C_PAD_L);
     sm_noclip(c);
 
-    sm_rrect(c, x0, y0, x1, y1, 3.3f, OUTLINE_W, C_OUT);
+    sm_rrect(c, x0, y0, x1, y1, 3.3f, OUTLINE_W, INK);
     sm_rrect(c, x0, y0, x1, y1, 3.3f, 0.0f, C_MOUSE);
     sm_clip(c, 0.0f, my + 5.0f, (float)W, 80.0f);
     sm_rrect(c, x0, y0, x1, y1, 3.3f, 0.0f, C_MOUSE_S);
@@ -1189,37 +1202,37 @@ static void toon_mouse(Smooth *c, const Layout *L, const Pose *p) {
         sm_rrect(c, x0, y0, x1, y1, 3.3f, 0.0f, C_HOT);
     }
     sm_clip(c, x0 + 0.3f, 0.0f, x1 - 0.3f, 80.0f);
-    sm_capsule(c, x0, my + 2.5f, x1, my + 2.5f, 0.22f, 0.0f, C_OUT);
+    sm_capsule(c, x0, my + 2.5f, x1, my + 2.5f, 0.22f, 0.0f, INK);
     sm_noclip(c);
-    sm_capsule(c, mx + 0.5f, my + 2.5f, mx + 0.5f, my + 5.7f, 0.2f, 0.0f, C_OUT);
+    sm_capsule(c, mx + 0.5f, my + 2.5f, mx + 0.5f, my + 5.7f, 0.2f, 0.0f, INK);
     sm_rrect(c, mx + 0.1f, my + 2.9f + (p->wheel == 2 ? 0.5f : 0.0f), mx + 0.9f,
              my + 4.4f + (p->wheel == 2 ? 0.5f : 0.0f), 0.35f, 0.0f, wheel);
 }
 
 static void toon_arm(Smooth *c, float sx, float sy, int px, int py) {
     float x = px + 0.5f, y = py + 0.5f;
-    sm_capsule(c, sx, sy, x, y, 2.6f, OUTLINE_W, C_OUT);
-    sm_ellipse(c, x, y, 3.2f, 3.0f, OUTLINE_W, C_OUT);
+    sm_capsule(c, sx, sy, x, y, 2.6f, OUTLINE_W, INK);
+    sm_ellipse(c, x, y, 3.2f, 3.0f, OUTLINE_W, INK);
     sm_capsule(c, sx, sy, x, y, 2.6f, 0.0f, coat->leg);
     sm_ellipse(c, x, y, 3.2f, 3.0f, 0.0f, coat->paw);
-    sm_capsule(c, x - 0.95f, y + 1.4f, x - 1.05f, y + 2.6f, 0.18f, 0.0f, coat->paw == coat->leg ? coat->whisker : C_OUT);
-    sm_capsule(c, x + 0.95f, y + 1.4f, x + 1.05f, y + 2.6f, 0.18f, 0.0f, coat->paw == coat->leg ? coat->whisker : C_OUT);
+    sm_capsule(c, x - 0.95f, y + 1.4f, x - 1.05f, y + 2.6f, 0.18f, 0.0f, coat->paw == coat->leg ? ink_or(coat->whisker) : INK);
+    sm_capsule(c, x + 0.95f, y + 1.4f, x + 1.05f, y + 2.6f, 0.18f, 0.0f, coat->paw == coat->leg ? ink_or(coat->whisker) : INK);
 }
 
 static void toon_lock(Smooth *c, float x, float y) {
-    sm_curve(c, x + 1.6f, y + 5.0f, x + 3.5f, y - 2.0f, x + 5.4f, y + 5.0f, 0.6f + OUTLINE_W, C_OUT);
+    sm_curve(c, x + 1.6f, y + 5.0f, x + 3.5f, y - 2.0f, x + 5.4f, y + 5.0f, 0.6f + OUTLINE_W, INK);
     sm_curve(c, x + 1.6f, y + 5.0f, x + 3.5f, y - 2.0f, x + 5.4f, y + 5.0f, 0.6f, C_KEY);
-    sm_rrect(c, x, y + 4.0f, x + 7.0f, y + 9.0f, 1.0f, OUTLINE_W, C_OUT);
+    sm_rrect(c, x, y + 4.0f, x + 7.0f, y + 9.0f, 1.0f, OUTLINE_W, INK);
     sm_rrect(c, x, y + 4.0f, x + 7.0f, y + 9.0f, 1.0f, 0.0f, C_HOT);
-    sm_ellipse(c, x + 3.5f, y + 5.9f, 0.75f, 0.75f, 0.0f, C_OUT);
-    sm_capsule(c, x + 3.5f, y + 5.9f, x + 3.5f, y + 7.6f, 0.32f, 0.0f, C_OUT);
+    sm_ellipse(c, x + 3.5f, y + 5.9f, 0.75f, 0.75f, 0.0f, INK);
+    sm_capsule(c, x + 3.5f, y + 5.9f, x + 3.5f, y + 7.6f, 0.32f, 0.0f, INK);
 }
 
 static void toon_z(Smooth *c, float x, float y, float n) {
     int pass;
     for (pass = 0; pass < 2; pass++) {
         float r = pass ? 0.38f : 0.38f + OUTLINE_W;
-        uint32_t col = pass ? C_SHINE : C_OUT;
+        uint32_t col = pass ? C_SHINE : INK;
         sm_capsule(c, x, y, x + n, y, r, 0.0f, col);
         sm_capsule(c, x + n, y, x, y + n, r, 0.0f, col);
         sm_capsule(c, x, y + n, x + n, y + n, r, 0.0f, col);
@@ -1267,9 +1280,9 @@ static void toon_bubbles(Smooth *c, const Pose *p, int right) {
         memset(layer, 0, bytes);
         L.px = layer;
         L.alpha = 1.0f;
-        sm_rrect(&L, x0 + 0.1f, y0 + 0.1f, x1 + 0.9f, y1 + 0.9f, 1.6f, OUTLINE_W, C_OUT);
+        sm_rrect(&L, x0 + 0.1f, y0 + 0.1f, x1 + 0.9f, y1 + 0.9f, 1.6f, OUTLINE_W, INK);
         sm_rrect(&L, x0 + 0.1f, y0 + 0.1f, x1 + 0.9f, y1 + 0.9f, 1.6f, 0.0f, C_WHITE);
-        toon_text(&L, x0 + 2.0f, y0 + 2.0f, b->label, C_OUT);
+        toon_text(&L, x0 + 2.0f, y0 + 2.0f, b->label, INK);
         /* put the bubble on the picture with its fade */
         bx0 = (int)((x0 - 1) * c->s); by0 = (int)((y0 - 1) * c->s);
         bx1 = (int)((x1 + 2) * c->s); by1 = (int)((y1 + 2) * c->s);
@@ -1296,15 +1309,19 @@ static void render_cartoon(const Pose *p, Smooth *c) {
     sm_noclip(c);
 
     sm_origin(c, (float)L.cat_ox, (float)TOP);
+    c->ink = coat->outline;
     toon_tail(c, p->tail);
     toon_body(c);
     toon_head(c, p->eyes, p->look_x, p->look_y, p->smile);
 
     sm_origin(c, 0.0f, (float)TOP);
+    c->ink = C_OUT;
     toon_desk(c);
     toon_keyboard(c, &L, p->keys);
     toon_mouse(c, &L, p);
+    c->ink = coat->outline;
     for (i = 0; i < 2; i++) toon_arm(c, L.shoulder_x[i], SHOULDER_Y, p->paw_x[i], p->paw_y[i]);
+    c->ink = C_OUT;
     if (p->blocked) toon_lock(c, (L.keyboard.x0 + L.keyboard.x1) * 0.5f - 3.0f, (float)DEVICE_Y1 - 6.0f);
 
     if (p->zzz) {

@@ -440,10 +440,12 @@ void ShowMenu() {
                 Text(L"Pixel", L"Пиксельный"));
     AppendMenuW(styleMenu, MF_STRING | (g.cartoon ? MF_CHECKED : MF_UNCHECKED), kCmdStyleCartoon,
                 Text(L"Cartoon", L"Мультяшный"));
-    static const wchar_t *const coatsEn[CAT_COAT_COUNT] = {L"Ginger", L"Grey tabby", L"Black", L"Tuxedo",
-                                                            L"White", L"Siamese", L"Calico"};
-    static const wchar_t *const coatsRu[CAT_COAT_COUNT] = {L"Рыжий", L"Серый полосатый", L"Чёрный", L"Смокинг",
-                                                            L"Белый", L"Сиамский", L"Трёхцветный"};
+    static const wchar_t *const coatsEn[] = {L"Ginger", L"Grey tabby", L"Black", L"Tuxedo",
+                                             L"White", L"Siamese", L"Vantablack", L"Calico"};
+    static const wchar_t *const coatsRu[] = {L"Рыжий", L"Серый полосатый", L"Чёрный", L"Смокинг",
+                                             L"Белый", L"Сиамский", L"Ванта-чёрный", L"Трёхцветный"};
+    static_assert(sizeof(coatsEn) / sizeof(coatsEn[0]) == CAT_COAT_COUNT, "a name for every coat");
+    static_assert(sizeof(coatsRu) / sizeof(coatsRu[0]) == CAT_COAT_COUNT, "a name for every coat");
     HMENU coatMenu = CreatePopupMenu();
     for (int i = 0; i < CAT_COAT_COUNT; ++i) {
         AppendMenuW(coatMenu, MF_STRING | (i == g.coat ? MF_CHECKED : MF_UNCHECKED), kCmdCoatBase + i,

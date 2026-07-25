@@ -125,8 +125,9 @@ void cat_set_style(CatState *cat, int style);
 #define CAT_COAT_TUXEDO 3
 #define CAT_COAT_WHITE 4
 #define CAT_COAT_SIAMESE 5
-#define CAT_COAT_CALICO 6
-#define CAT_COAT_COUNT 7
+#define CAT_COAT_VANTABLACK 6 /* absorbs all light: a silhouette with eyes */
+#define CAT_COAT_CALICO 7
+#define CAT_COAT_COUNT 8
 void cat_set_coat(CatState *cat, int coat);
 
 /* Render (CAT_WIDTH * scale) x (CAT_HEIGHT * scale) pixels, 4 bytes each:
