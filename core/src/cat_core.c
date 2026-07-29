@@ -21,20 +21,22 @@
 #define C_PINK   0xF59DB1u
 #define C_EYE    0x2B2233u
 #define C_SHINE  0xFFFFFFu
-#define C_DESK   0xC98A5Bu
-#define C_DESK_L 0xE0A97Au
-#define C_DESK_D 0x9C6240u
-#define C_GRAIN  0x8A5537u
-#define C_CASE   0x4C5468u
-#define C_KEY    0xDDE2EEu
-#define C_KEY_S  0xA7AFC2u
 #define C_HOT    0xFFD25Cu
 #define C_HOT_S  0xE0A92Eu
-#define C_PAD    0x5D80B5u
-#define C_PAD_L  0x7193C6u
-#define C_MOUSE  0x5A627Au
-#define C_MOUSE_S 0x464D62u
-#define C_WHEEL  0xDDE2EEu
+#define C_SILVER 0xDDE2EEu /* padlock shackle */
+/* Desk, keyboard, mouse and pad colours follow the user's choice (see themes). */
+#define C_DESK   (desk_theme->top)
+#define C_DESK_L (desk_theme->lip)
+#define C_DESK_D (desk_theme->front)
+#define C_GRAIN  (desk_theme->grain)
+#define C_CASE   (keyboard_theme->body)
+#define C_KEY    (keyboard_theme->key)
+#define C_KEY_S  (keyboard_theme->shade)
+#define C_PAD    (pad_theme->pad)
+#define C_PAD_L  (pad_theme->light)
+#define C_MOUSE  (mouse_theme->body)
+#define C_MOUSE_S (mouse_theme->shade)
+#define C_WHEEL  (mouse_theme->wheel)
 
 /* ---------------------------------------------------------------- coats */
 
@@ -74,6 +76,73 @@ static const Coat COATS[CAT_COAT_COUNT] = {
 
 /* The coat being drawn (set by the renderers). */
 static const Coat *coat = &COATS[CAT_COAT_GINGER];
+
+/* ---------------------------------------------------------------- colour choices */
+
+typedef struct { uint32_t top, lip, front, grain; } DeskTheme;
+typedef struct { uint32_t body, key, shade; } KeyboardTheme;
+typedef struct { uint32_t body, shade, wheel; } MouseTheme;
+typedef struct { uint32_t pad, light; } PadTheme;
+
+static const DeskTheme DESKS[CAT_DESK_COLORS] = {
+    {0xC98A5Bu, 0xE0A97Au, 0x9C6240u, 0x8A5537u}, /* wood */
+    {0x8A5A3Cu, 0xA6714Fu, 0x5E3820u, 0x4C2B16u}, /* dark wood */
+    {0xEDEAE4u, 0xFFFFFFu, 0xC8C3BAu, 0xD9D4CBu}, /* white */
+    {0x8E949Cu, 0xA9AEB5u, 0x676D75u, 0x7A8088u}, /* grey */
+    {0xF0B5C4u, 0xF8CFDAu, 0xD38BA0u, 0xDE9FB0u}, /* pink */
+    {0xA6D9C5u, 0xC3EADBu, 0x79BBA2u, 0x8FCAB3u}, /* mint */
+};
+static const KeyboardTheme KEYBOARDS[CAT_KEYBOARD_COLORS] = {
+    {0x4C5468u, 0xDDE2EEu, 0xA7AFC2u}, /* slate */
+    {0xD3D7DFu, 0xFFFFFFu, 0xB5BBC6u}, /* white */
+    {0x1F2127u, 0x4A4D57u, 0x33363Eu}, /* black */
+    {0xE48DA8u, 0xFFE6EEu, 0xF3B9CAu}, /* pink */
+    {0x5BB596u, 0xE8FFF6u, 0xB3E6D3u}, /* mint */
+    {0xC9BC9Eu, 0xF4EEDFu, 0xBDB092u}, /* retro beige */
+};
+static const MouseTheme MICE[CAT_MOUSE_COLORS] = {
+    {0x5A627Au, 0x464D62u, 0xDDE2EEu}, /* slate */
+    {0xF4F5F8u, 0xCDD1DAu, 0x8A90A0u}, /* white */
+    {0x26282Fu, 0x18191Eu, 0x6A6F7Cu}, /* black */
+    {0xF29AB6u, 0xD97A98u, 0xFFFFFFu}, /* pink */
+    {0x6CC7A9u, 0x4FA88Bu, 0xFFFFFFu}, /* mint */
+    {0xE05555u, 0xB83E3Eu, 0xFFFFFFu}, /* red */
+};
+static const PadTheme PADS[CAT_PAD_COLORS] = {
+    {0x5D80B5u, 0x7193C6u}, /* blue */
+    {0xC25555u, 0xD67272u}, /* red */
+    {0x5E9E6Eu, 0x79B888u}, /* green */
+    {0x8467B8u, 0x9C84CCu}, /* purple */
+    {0x2C2E36u, 0x40434Du}, /* black */
+    {0xE39AB3u, 0xF0B6C9u}, /* pink */
+};
+/* Eyes: 0 follows the coat, 1 dark, then irises; 6 = odd eyes (blue and amber). */
+static const uint32_t EYE_IRIS[CAT_EYE_COLORS] = {0, 0, 0xE8D44Au, 0x8BC34Au, 0x6FB0E6u, 0xF0A23Cu, 0};
+/* Whiskers: 0 follows the coat, 5 = no whiskers. */
+static const uint32_t WHISKER_COLORS[CAT_WHISKER_COLORS] = {0, C_OUT, 0xF6F6F8u, 0xB9BEC8u, 0xE7C25Au, 0};
+
+/* What is being drawn (set by the renderers from the pose). */
+static const DeskTheme *desk_theme = &DESKS[0];
+static const KeyboardTheme *keyboard_theme = &KEYBOARDS[0];
+static const MouseTheme *mouse_theme = &MICE[0];
+static const PadTheme *pad_theme = &PADS[0];
+static int eye_choice, whisker_choice;
+
+static const int COLOR_COUNTS[CAT_PART_COUNT] = {CAT_EYE_COLORS, CAT_WHISKER_COLORS, CAT_DESK_COLORS,
+                                                 CAT_KEYBOARD_COLORS, CAT_MOUSE_COLORS, CAT_PAD_COLORS};
+
+/* Iris of an eye (0: plain dark eye); side 0 is on the viewer's left. */
+static uint32_t eye_iris(int side) {
+    if (eye_choice == 0) return coat->iris;
+    if (eye_choice == CAT_EYE_COLORS - 1) return side == 0 ? EYE_IRIS[4] : EYE_IRIS[5];
+    return EYE_IRIS[eye_choice];
+}
+
+static int whiskers_shown(void) { return whisker_choice != CAT_WHISKER_COLORS - 1; }
+
+static uint32_t whisker_color(void) {
+    return whisker_choice == 0 ? coat->whisker : WHISKER_COLORS[whisker_choice];
+}
 
 /* ---------------------------------------------------------------- scene layout */
 
@@ -190,6 +259,7 @@ typedef struct {
     int smile;                    /* being petted */
     int blocked;                  /* the app cannot see the keyboard */
     int coat;                     /* CAT_COAT_* */
+    int colors[CAT_PART_COUNT];   /* colour choices */
     int tail;
     int zzz;                      /* 0 awake, else number of Z's */
     PoseBubble bubbles[MAX_BUBBLES];
@@ -228,6 +298,7 @@ struct CatState {
     int bubbles_on, pc_labels;
     int keyboard_blocked;
     int coat;
+    int colors[CAT_PART_COUNT];
 
     Pose last_pose;
 };
@@ -416,15 +487,15 @@ static void draw_body(Image *dst, Image *layer) {
     fill_ellipse(dst, 40.0f, 33.5f, 6.5f, 5.5f, coat->chest);
 }
 
-static void draw_eye(Image *im, int x, int y, int state) {
+static void draw_eye(Image *im, int x, int y, int state, uint32_t iris) {
     if (state == EYES_OPEN) {
-        uint32_t ring = coat->iris ? coat->iris : C_EYE;
+        uint32_t ring = iris ? iris : C_EYE;
         fill_rect(im, x + 1, y, x + 2, y, ring);
         fill_rect(im, x, y + 1, x + 3, y + 3, ring);
         fill_rect(im, x + 1, y + 4, x + 2, y + 4, ring);
-        if (coat->iris) fill_rect(im, x + 1, y + 1, x + 2, y + 3, C_EYE); /* pupil */
+        if (iris) fill_rect(im, x + 1, y + 1, x + 2, y + 3, C_EYE); /* pupil */
         put(im, x + 1, y + 1, C_SHINE);
-        put(im, x + 1, y + 2, coat->iris ? C_EYE : C_SHINE);
+        put(im, x + 1, y + 2, iris ? C_EYE : C_SHINE);
     } else if (state == EYES_BLINK) {
         fill_rect(im, x, y + 3, x + 3, y + 3, C_EYE);
     } else if (state == EYES_HAPPY) { /* ^ ^ */
@@ -486,14 +557,14 @@ static void draw_head(Image *dst, Image *layer, int eyes, int look_x, int look_y
         fill_rect(dst, 41, 23, 42, 23, coat->mouth);
     }
 
-    draw_eye(dst, 31 + look_x, 14 + look_y, eyes);
-    draw_eye(dst, 45 + look_x, 14 + look_y, eyes);
+    draw_eye(dst, 31 + look_x, 14 + look_y, eyes, eye_iris(0));
+    draw_eye(dst, 45 + look_x, 14 + look_y, eyes, eye_iris(1));
 
-    if (whiskers) {
-        draw_line(dst, 33, 23, 22, 22, coat->whisker);
-        draw_line(dst, 33, 24, 22, 26, coat->whisker);
-        draw_line(dst, 46, 23, 57, 22, coat->whisker);
-        draw_line(dst, 46, 24, 57, 26, coat->whisker);
+    if (whiskers && whiskers_shown()) {
+        draw_line(dst, 33, 23, 22, 22, whisker_color());
+        draw_line(dst, 33, 24, 22, 26, whisker_color());
+        draw_line(dst, 46, 23, 57, 22, whisker_color());
+        draw_line(dst, 46, 24, 57, 26, whisker_color());
     }
 }
 
@@ -829,9 +900,9 @@ static void draw_arm(Image *dst, Image *layer, float sx, float sy, int px, int p
 /* A small padlock: the app has no access to the keyboard. */
 static void draw_lock(Image *dst, Image *layer, int x, int y) {
     clear(layer);
-    fill_rect(layer, x + 2, y, x + 4, y, C_KEY);
-    fill_rect(layer, x + 1, y + 1, x + 1, y + 3, C_KEY);
-    fill_rect(layer, x + 5, y + 1, x + 5, y + 3, C_KEY);
+    fill_rect(layer, x + 2, y, x + 4, y, C_SILVER);
+    fill_rect(layer, x + 1, y + 1, x + 1, y + 3, C_SILVER);
+    fill_rect(layer, x + 5, y + 1, x + 5, y + 3, C_SILVER);
     fill_rect(layer, x, y + 4, x + 6, y + 8, C_HOT);
     fill_rect(layer, x, y + 8, x + 6, y + 8, C_HOT_S);
     fill_rect(layer, x + 3, y + 5, x + 3, y + 6, C_OUT);
@@ -844,6 +915,17 @@ static void draw_z(Image *layer, int x, int y, int n) {
     fill_rect(layer, x, y, x + n - 1, y, C_SHINE);
     for (i = 1; i < n - 1; i++) put(layer, x + n - 1 - i, y + i, C_SHINE);
     fill_rect(layer, x, y + n - 1, x + n - 1, y + n - 1, C_SHINE);
+}
+
+/* Point the drawing code at the coat and colours of a pose. */
+static void use_colors(const Pose *p) {
+    coat = &COATS[p->coat];
+    eye_choice = p->colors[CAT_PART_EYES];
+    whisker_choice = p->colors[CAT_PART_WHISKERS];
+    desk_theme = &DESKS[p->colors[CAT_PART_DESK]];
+    keyboard_theme = &KEYBOARDS[p->colors[CAT_PART_KEYBOARD]];
+    mouse_theme = &MICE[p->colors[CAT_PART_MOUSE]];
+    pad_theme = &PADS[p->colors[CAT_PART_PAD]];
 }
 
 /* ---------------------------------------------------------------- cartoon skin */
@@ -1066,10 +1148,10 @@ static void toon_body(Smooth *c) {
     sm_ellipse(c, 40.0f, 33.5f, 6.5f, 5.5f, 0.0f, coat->chest);
 }
 
-static void toon_eye(Smooth *c, float x, float y, int state) {
+static void toon_eye(Smooth *c, float x, float y, int state, uint32_t iris) {
     if (state == EYES_OPEN) {
-        sm_ellipse(c, x, y, 2.1f, 2.6f, 0.0f, coat->iris ? coat->iris : C_EYE);
-        if (coat->iris) sm_ellipse(c, x, y + 0.1f, 1.1f, 2.0f, 0.0f, C_EYE);
+        sm_ellipse(c, x, y, 2.1f, 2.6f, 0.0f, iris ? iris : C_EYE);
+        if (iris) sm_ellipse(c, x, y + 0.1f, 1.1f, 2.0f, 0.0f, C_EYE);
         sm_ellipse(c, x - 0.7f, y - 0.9f, 0.8f, 0.8f, 0.0f, C_SHINE);
         sm_ellipse(c, x + 0.7f, y + 0.9f, 0.38f, 0.38f, 0.0f, C_SHINE);
     } else if (state == EYES_BLINK) {
@@ -1131,13 +1213,14 @@ static void toon_head(Smooth *c, int eyes, int look_x, int look_y, int smile) {
         sm_curve(c, 40.0f, 22.5f, 40.7f, 23.6f, 42.0f, 22.8f, 0.24f, ink_or(coat->mouth));
     }
 
-    toon_eye(c, 33.0f + look_x * 0.8f, 16.5f + look_y * 0.8f, eyes);
-    toon_eye(c, 47.0f + look_x * 0.8f, 16.5f + look_y * 0.8f, eyes);
+    toon_eye(c, 33.0f + look_x * 0.8f, 16.5f + look_y * 0.8f, eyes, eye_iris(0));
+    toon_eye(c, 47.0f + look_x * 0.8f, 16.5f + look_y * 0.8f, eyes, eye_iris(1));
 
-    sm_capsule(c, 34.0f, 23.2f, 22.2f, 22.0f, 0.18f, 0.0f, ink_or(coat->whisker));
-    sm_capsule(c, 34.0f, 24.3f, 22.2f, 26.3f, 0.18f, 0.0f, ink_or(coat->whisker));
-    sm_capsule(c, 46.0f, 23.2f, 57.8f, 22.0f, 0.18f, 0.0f, ink_or(coat->whisker));
-    sm_capsule(c, 46.0f, 24.3f, 57.8f, 26.3f, 0.18f, 0.0f, ink_or(coat->whisker));
+    if (!whiskers_shown()) return;
+    sm_capsule(c, 34.0f, 23.2f, 22.2f, 22.0f, 0.18f, 0.0f, ink_or(whisker_color()));
+    sm_capsule(c, 34.0f, 24.3f, 22.2f, 26.3f, 0.18f, 0.0f, ink_or(whisker_color()));
+    sm_capsule(c, 46.0f, 23.2f, 57.8f, 22.0f, 0.18f, 0.0f, ink_or(whisker_color()));
+    sm_capsule(c, 46.0f, 24.3f, 57.8f, 26.3f, 0.18f, 0.0f, ink_or(whisker_color()));
 }
 
 static void toon_desk(Smooth *c) {
@@ -1221,7 +1304,7 @@ static void toon_arm(Smooth *c, float sx, float sy, int px, int py) {
 
 static void toon_lock(Smooth *c, float x, float y) {
     sm_curve(c, x + 1.6f, y + 5.0f, x + 3.5f, y - 2.0f, x + 5.4f, y + 5.0f, 0.6f + OUTLINE_W, INK);
-    sm_curve(c, x + 1.6f, y + 5.0f, x + 3.5f, y - 2.0f, x + 5.4f, y + 5.0f, 0.6f, C_KEY);
+    sm_curve(c, x + 1.6f, y + 5.0f, x + 3.5f, y - 2.0f, x + 5.4f, y + 5.0f, 0.6f, C_SILVER);
     sm_rrect(c, x, y + 4.0f, x + 7.0f, y + 9.0f, 1.0f, OUTLINE_W, INK);
     sm_rrect(c, x, y + 4.0f, x + 7.0f, y + 9.0f, 1.0f, 0.0f, C_HOT);
     sm_ellipse(c, x + 3.5f, y + 5.9f, 0.75f, 0.75f, 0.0f, INK);
@@ -1303,7 +1386,7 @@ static void toon_bubbles(Smooth *c, const Pose *p, int right) {
 static void render_cartoon(const Pose *p, Smooth *c) {
     Layout L = make_layout(p->left_handed, p->full);
     int i;
-    coat = &COATS[p->coat];
+    use_colors(p);
     memset(c->px, 0, (size_t)c->w * c->h * 4);
     c->alpha = 1.0f;
     sm_noclip(c);
@@ -1419,6 +1502,7 @@ static void make_pose(const CatState *c, Pose *p) {
     p->style = c->style;
     p->blocked = c->keyboard_blocked;
     p->coat = c->coat;
+    memcpy(p->colors, c->colors, sizeof p->colors);
     p->left_handed = c->left_handed;
     p->full = c->full_keyboard;
     p->mouse_x = (int)floorf(c->mouse_x + 0.5f);
@@ -1470,7 +1554,7 @@ static void render_pose(const Pose *p, Image *canvas) {
     Image layer;
     int i;
     Layout L = make_layout(p->left_handed, p->full);
-    coat = &COATS[p->coat];
+    use_colors(p);
     clear(canvas);
 
     origin(canvas, &layer, L.cat_ox, TOP);
@@ -1606,6 +1690,13 @@ void cat_set_bubbles(CatState *c, int on) {
 void cat_set_pc_labels(CatState *c, int on) { c->pc_labels = on != 0; }
 
 void cat_set_keyboard_blocked(CatState *c, int blocked) { c->keyboard_blocked = blocked != 0; }
+
+int cat_color_count(int part) { return part >= 0 && part < CAT_PART_COUNT ? COLOR_COUNTS[part] : 0; }
+
+void cat_set_color(CatState *c, int part, int choice) {
+    if (part < 0 || part >= CAT_PART_COUNT) return;
+    c->colors[part] = choice >= 0 && choice < COLOR_COUNTS[part] ? choice : 0;
+}
 
 void cat_set_coat(CatState *c, int which) {
     c->coat = which >= 0 && which < CAT_COAT_COUNT ? which : CAT_COAT_GINGER;
@@ -1803,6 +1894,7 @@ void cat_render_icon(uint8_t *rgba) {
     Image canvas, layer;
     int y;
     coat = &COATS[CAT_COAT_GINGER];
+    eye_choice = whisker_choice = 0;
     origin(&canvas, &layer, 0, 0);
     clear(&canvas);
     draw_head(&canvas, &layer, EYES_OPEN, 0, 0, 0, 0);

@@ -53,7 +53,41 @@ enum Command : UINT {
     kCmdBubbles = 206,
     kCmdStylePixel = 207,
     kCmdStyleCartoon = 208,
-    kCmdCoatBase = 300, // + CAT_COAT_*
+    kCmdCoatBase = 300,  // + CAT_COAT_*
+    kCmdColorBase = 400, // + part * 20 + choice
+};
+
+// Colour choices per part, in the core's order (see CAT_PART_* in cat_core.h).
+struct ColorPart {
+    const wchar_t *en, *ru;
+    int count;
+    const wchar_t *const *optionsEn, *const *optionsRu;
+};
+const wchar_t *const kEyesEn[] = {L"Coat's", L"Dark", L"Yellow", L"Green", L"Blue", L"Amber", L"Odd"};
+const wchar_t *const kEyesRu[] = {L"По окрасу", L"Тёмные", L"Жёлтые", L"Зелёные", L"Голубые", L"Янтарные", L"Разные"};
+const wchar_t *const kWhiskersEn[] = {L"Coat's", L"Dark", L"White", L"Silver", L"Gold", L"None"};
+const wchar_t *const kWhiskersRu[] = {L"По окрасу", L"Тёмные", L"Белые", L"Серебристые", L"Золотые", L"Без усов"};
+const wchar_t *const kDeskEn[] = {L"Wood", L"Dark wood", L"White", L"Grey", L"Pink", L"Mint"};
+const wchar_t *const kDeskRu[] = {L"Дерево", L"Тёмное дерево", L"Белый", L"Серый", L"Розовый", L"Мятный"};
+const wchar_t *const kKeyboardEn[] = {L"Slate", L"White", L"Black", L"Pink", L"Mint", L"Retro"};
+const wchar_t *const kKeyboardRu[] = {L"Графитовая", L"Белая", L"Чёрная", L"Розовая", L"Мятная", L"Ретро"};
+const wchar_t *const kMouseEn[] = {L"Slate", L"White", L"Black", L"Pink", L"Mint", L"Red"};
+const wchar_t *const kMouseRu[] = {L"Графитовая", L"Белая", L"Чёрная", L"Розовая", L"Мятная", L"Красная"};
+const wchar_t *const kPadEn[] = {L"Blue", L"Red", L"Green", L"Purple", L"Black", L"Pink"};
+const wchar_t *const kPadRu[] = {L"Синий", L"Красный", L"Зелёный", L"Фиолетовый", L"Чёрный", L"Розовый"};
+static_assert(sizeof(kEyesEn) / sizeof(kEyesEn[0]) == CAT_EYE_COLORS, "eye colour names");
+static_assert(sizeof(kWhiskersEn) / sizeof(kWhiskersEn[0]) == CAT_WHISKER_COLORS, "whisker colour names");
+static_assert(sizeof(kDeskEn) / sizeof(kDeskEn[0]) == CAT_DESK_COLORS, "desk colour names");
+static_assert(sizeof(kKeyboardEn) / sizeof(kKeyboardEn[0]) == CAT_KEYBOARD_COLORS, "keyboard colour names");
+static_assert(sizeof(kMouseEn) / sizeof(kMouseEn[0]) == CAT_MOUSE_COLORS, "mouse colour names");
+static_assert(sizeof(kPadEn) / sizeof(kPadEn[0]) == CAT_PAD_COLORS, "pad colour names");
+const ColorPart kColorParts[CAT_PART_COUNT] = {
+    {L"Eyes", L"Глаза", CAT_EYE_COLORS, kEyesEn, kEyesRu},
+    {L"Whiskers", L"Усы", CAT_WHISKER_COLORS, kWhiskersEn, kWhiskersRu},
+    {L"Desk", L"Стол", CAT_DESK_COLORS, kDeskEn, kDeskRu},
+    {L"Keyboard", L"Клавиатура", CAT_KEYBOARD_COLORS, kKeyboardEn, kKeyboardRu},
+    {L"Mouse", L"Мышка", CAT_MOUSE_COLORS, kMouseEn, kMouseRu},
+    {L"Mouse pad", L"Коврик", CAT_PAD_COLORS, kPadEn, kPadRu},
 };
 
 struct App {
@@ -73,6 +107,7 @@ struct App {
     bool bubbles = true;
     bool cartoon = false;
     int coat = CAT_COAT_GINGER;
+    int colors[CAT_PART_COUNT] = {};
 
     bool dragging = false;
     bool petting = false;
@@ -389,6 +424,13 @@ void ApplyCatSettings() {
     cat_set_bubbles(g.cat, g.bubbles ? 1 : 0);
     cat_set_style(g.cat, g.cartoon ? CAT_STYLE_CARTOON : CAT_STYLE_PIXEL);
     cat_set_coat(g.cat, g.coat);
+    for (int part = 0; part < CAT_PART_COUNT; ++part) cat_set_color(g.cat, part, g.colors[part]);
+}
+
+const wchar_t *ColorSettingName(int part) {
+    static const wchar_t *const names[CAT_PART_COUNT] = {L"Color0", L"Color1", L"Color2",
+                                                         L"Color3", L"Color4", L"Color5"};
+    return names[part];
 }
 
 void HandleCommand(UINT command) {
@@ -407,6 +449,15 @@ void HandleCommand(UINT command) {
         g.fullKeyboard = command == kCmdKeyboardFull;
         ApplyCatSettings();
         WriteSetting(L"FullKeyboard", g.fullKeyboard ? 1 : 0);
+    } else if (command >= kCmdColorBase && command < kCmdColorBase + 20 * CAT_PART_COUNT) {
+        const int part = static_cast<int>(command - kCmdColorBase) / 20;
+        const int choice = static_cast<int>(command - kCmdColorBase) % 20;
+        if (choice < kColorParts[part].count) {
+            g.colors[part] = choice;
+            ApplyCatSettings();
+            WriteSetting(ColorSettingName(part), static_cast<DWORD>(choice));
+            Render();
+        }
     } else if (command >= kCmdCoatBase && command < kCmdCoatBase + CAT_COAT_COUNT) {
         g.coat = static_cast<int>(command - kCmdCoatBase);
         ApplyCatSettings();
@@ -451,6 +502,16 @@ void ShowMenu() {
         AppendMenuW(coatMenu, MF_STRING | (i == g.coat ? MF_CHECKED : MF_UNCHECKED), kCmdCoatBase + i,
                     Text(coatsEn[i], coatsRu[i]));
     }
+    HMENU colorsMenu = CreatePopupMenu();
+    for (int part = 0; part < CAT_PART_COUNT; ++part) {
+        const ColorPart &cp = kColorParts[part];
+        HMENU partMenu = CreatePopupMenu();
+        for (int i = 0; i < cp.count; ++i) {
+            AppendMenuW(partMenu, MF_STRING | (i == g.colors[part] ? MF_CHECKED : MF_UNCHECKED),
+                        kCmdColorBase + part * 20 + i, Text(cp.optionsEn[i], cp.optionsRu[i]));
+        }
+        AppendMenuW(colorsMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(partMenu), Text(cp.en, cp.ru));
+    }
     HMENU keyboardMenu = CreatePopupMenu();
     AppendMenuW(keyboardMenu, MF_STRING | (g.fullKeyboard ? MF_UNCHECKED : MF_CHECKED), kCmdKeyboardSimple,
                 Text(L"Simple", L"Упрощённая"));
@@ -460,6 +521,7 @@ void ShowMenu() {
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(sizeMenu), Text(L"Size", L"Размер"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(styleMenu), Text(L"Style", L"Стиль"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(coatMenu), Text(L"Coat", L"Окрас"));
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(colorsMenu), Text(L"Colours", L"Цвета"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(keyboardMenu), Text(L"Keyboard", L"Клавиатура"));
     AppendMenuW(menu, MF_STRING | (g.leftHanded ? MF_CHECKED : MF_UNCHECKED), kCmdLeftHanded,
                 Text(L"Left-handed", L"Левша"));
@@ -593,6 +655,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     g.cartoon = ReadSetting(L"Cartoon", 0) != 0;
     g.coat = static_cast<int>(ReadSetting(L"Coat", CAT_COAT_GINGER));
     if (g.coat < 0 || g.coat >= CAT_COAT_COUNT) g.coat = CAT_COAT_GINGER;
+    for (int part = 0; part < CAT_PART_COUNT; ++part) {
+        const int choice = static_cast<int>(ReadSetting(ColorSettingName(part), 0));
+        g.colors[part] = choice >= 0 && choice < kColorParts[part].count ? choice : 0;
+    }
     cat_set_pc_labels(g.cat, 1);
     ApplyCatSettings();
 

@@ -190,6 +190,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cat_set_bubbles(cat, bubbles ? 1 : 0)
         cat_set_style(cat, Int32(cartoon ? CAT_STYLE_CARTOON : CAT_STYLE_PIXEL))
         cat_set_coat(cat, Int32(coat))
+        for part in 0..<Int(CAT_PART_COUNT) {
+            cat_set_color(cat, Int32(part), Int32(defaults.integer(forKey: "color\(part)")))
+        }
         catView?.needsDisplay = true
     }
 
@@ -252,6 +255,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         coatItem.submenu = coatMenu
         menu.addItem(coatItem)
 
+        let colorsMenu = NSMenu()
+        for (part, entry) in Strings.colorParts.enumerated() {
+            let partMenu = NSMenu()
+            let chosen = defaults.integer(forKey: "color\(part)")
+            let count = min(entry.options.count, Int(cat_color_count(Int32(part))))
+            for choice in 0..<count {
+                let item = NSMenuItem(title: entry.options[choice], action: #selector(chooseColor(_:)), keyEquivalent: "")
+                item.target = self
+                item.tag = part * 100 + choice
+                item.state = choice == chosen ? .on : .off
+                partMenu.addItem(item)
+            }
+            let partItem = NSMenuItem(title: entry.title, action: nil, keyEquivalent: "")
+            partItem.submenu = partMenu
+            colorsMenu.addItem(partItem)
+        }
+        let colorsItem = NSMenuItem(title: Strings.colors, action: nil, keyEquivalent: "")
+        colorsItem.submenu = colorsMenu
+        menu.addItem(colorsItem)
+
         let keyboardMenu = NSMenu()
         for (title, full) in [(Strings.keyboardSimple, false), (Strings.keyboardFull, true)] {
             let item = NSMenuItem(title: title, action: #selector(chooseKeyboard(_:)), keyEquivalent: "")
@@ -303,6 +326,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func chooseCoat(_ sender: NSMenuItem) {
         coat = sender.tag
+        applyCatSettings()
+    }
+
+    @objc private func chooseColor(_ sender: NSMenuItem) {
+        defaults.set(sender.tag % 100, forKey: "color\(sender.tag / 100)")
         applyCatSettings()
     }
 

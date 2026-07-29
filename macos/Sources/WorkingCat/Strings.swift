@@ -20,6 +20,23 @@ enum Strings {
         pick("Tuxedo", "Смокинг"), pick("White", "Белый"), pick("Siamese", "Сиамский"),
         pick("Vantablack", "Ванта-чёрный"), pick("Calico", "Трёхцветный"),
     ]
+    static let colors = pick("Colours", "Цвета")
+    /// Parts in the order of CAT_PART_*, with their choices in the core's order.
+    static let colorParts: [(title: String, options: [String])] = [
+        (pick("Eyes", "Глаза"), [pick("Coat's", "По окрасу"), pick("Dark", "Тёмные"), pick("Yellow", "Жёлтые"),
+                                 pick("Green", "Зелёные"), pick("Blue", "Голубые"), pick("Amber", "Янтарные"),
+                                 pick("Odd", "Разные")]),
+        (pick("Whiskers", "Усы"), [pick("Coat's", "По окрасу"), pick("Dark", "Тёмные"), pick("White", "Белые"),
+                                   pick("Silver", "Серебристые"), pick("Gold", "Золотые"), pick("None", "Без усов")]),
+        (pick("Desk", "Стол"), [pick("Wood", "Дерево"), pick("Dark Wood", "Тёмное дерево"), pick("White", "Белый"),
+                                pick("Grey", "Серый"), pick("Pink", "Розовый"), pick("Mint", "Мятный")]),
+        (pick("Keyboard", "Клавиатура"), [pick("Slate", "Графитовая"), pick("White", "Белая"), pick("Black", "Чёрная"),
+                                          pick("Pink", "Розовая"), pick("Mint", "Мятная"), pick("Retro", "Ретро")]),
+        (pick("Mouse", "Мышка"), [pick("Slate", "Графитовая"), pick("White", "Белая"), pick("Black", "Чёрная"),
+                                  pick("Pink", "Розовая"), pick("Mint", "Мятная"), pick("Red", "Красная")]),
+        (pick("Mouse Pad", "Коврик"), [pick("Blue", "Синий"), pick("Red", "Красный"), pick("Green", "Зелёный"),
+                                       pick("Purple", "Фиолетовый"), pick("Black", "Чёрный"), pick("Pink", "Розовый")]),
+    ]
     static let keyboard = pick("Keyboard", "Клавиатура")
     static let keyboardSimple = pick("Simple", "Упрощённая")
     static let keyboardFull = pick("Full", "Полная")

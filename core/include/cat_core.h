@@ -130,6 +130,23 @@ void cat_set_style(CatState *cat, int style);
 #define CAT_COAT_COUNT 8
 void cat_set_coat(CatState *cat, int coat);
 
+/* Colours of the parts; choice 0 is the default, the comments list the choices. */
+#define CAT_PART_EYES 0
+#define CAT_PART_WHISKERS 1
+#define CAT_PART_DESK 2
+#define CAT_PART_KEYBOARD 3
+#define CAT_PART_MOUSE 4
+#define CAT_PART_PAD 5
+#define CAT_PART_COUNT 6
+#define CAT_EYE_COLORS 7      /* coat's, dark, yellow, green, blue, amber, odd (blue + amber) */
+#define CAT_WHISKER_COLORS 6  /* coat's, dark, white, silver, gold, none */
+#define CAT_DESK_COLORS 6     /* wood, dark wood, white, grey, pink, mint */
+#define CAT_KEYBOARD_COLORS 6 /* slate, white, black, pink, mint, retro */
+#define CAT_MOUSE_COLORS 6    /* slate, white, black, pink, mint, red */
+#define CAT_PAD_COLORS 6      /* blue, red, green, purple, black, pink */
+int cat_color_count(int part);
+void cat_set_color(CatState *cat, int part, int choice);
+
 /* Render (CAT_WIDTH * scale) x (CAT_HEIGHT * scale) pixels, 4 bytes each:
    R, G, B, A (straight alpha), ready to show 1:1 on screen. */
 void cat_render_scaled(const CatState *cat, uint8_t *rgba, int scale);
