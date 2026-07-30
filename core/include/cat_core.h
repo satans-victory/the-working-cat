@@ -116,6 +116,9 @@ int cat_tick(CatState *cat, double dt);
 /* How the cat is drawn. */
 #define CAT_STYLE_PIXEL 0   /* pixel art (default) */
 #define CAT_STYLE_CARTOON 1 /* smooth cartoon drawn at the final resolution */
+#define CAT_STYLE_SKETCH 2  /* pencil sketch: pastel colours, wobbly double lines */
+#define CAT_STYLE_NEON 3    /* dark glass with glowing outlines */
+#define CAT_STYLE_COUNT 4
 void cat_set_style(CatState *cat, int style);
 
 /* Coat colours. */

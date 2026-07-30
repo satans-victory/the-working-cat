@@ -164,6 +164,15 @@ func writeFrames(to dir: URL, scale: Int = 6) throws {
         }
         try sheet.writePNG(to: dir.appendingPathComponent("preview\(suffix).png"))
     }
+
+    // One situation in every style: preview-styles.png.
+    let styles = [CAT_STYLE_CARTOON, CAT_STYLE_PIXEL, CAT_STYLE_SKETCH, CAT_STYLE_NEON].map { Int32($0) }
+    var sheet = Bitmap(width: w * 2 + gap * 3, height: h * 2 + gap * 3)
+    sheet.fill(0x2E, 0x34, 0x40)
+    for (i, style) in styles.enumerated() {
+        sheet.draw(render(shots[0].1, style: style, scale: scale), at: gap + (i % 2) * (w + gap), gap + (i / 2) * (h + gap))
+    }
+    try sheet.writePNG(to: dir.appendingPathComponent("preview-styles.png"))
 }
 
 /// All coats side by side, in both styles: preview-coats.png and preview-coats-pixel.png.

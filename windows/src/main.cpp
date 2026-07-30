@@ -51,8 +51,7 @@ enum Command : UINT {
     kCmdKeyboardSimple = 204,
     kCmdKeyboardFull = 205,
     kCmdBubbles = 206,
-    kCmdStylePixel = 207,
-    kCmdStyleCartoon = 208,
+    kCmdStyleBase = 210, // + CAT_STYLE_*
     kCmdCoatBase = 300,  // + CAT_COAT_*
     kCmdColorBase = 400, // + part * 20 + choice
 };
@@ -105,7 +104,7 @@ struct App {
     bool leftHanded = false;
     bool fullKeyboard = false;
     bool bubbles = true;
-    bool cartoon = false;
+    int style = CAT_STYLE_PIXEL;
     int coat = CAT_COAT_GINGER;
     int colors[CAT_PART_COUNT] = {};
 
@@ -422,7 +421,7 @@ void ApplyCatSettings() {
     cat_set_left_handed(g.cat, g.leftHanded ? 1 : 0);
     cat_set_keyboard(g.cat, g.fullKeyboard ? CAT_KEYBOARD_FULL : CAT_KEYBOARD_SIMPLE);
     cat_set_bubbles(g.cat, g.bubbles ? 1 : 0);
-    cat_set_style(g.cat, g.cartoon ? CAT_STYLE_CARTOON : CAT_STYLE_PIXEL);
+    cat_set_style(g.cat, g.style);
     cat_set_coat(g.cat, g.coat);
     for (int part = 0; part < CAT_PART_COUNT; ++part) cat_set_color(g.cat, part, g.colors[part]);
 }
@@ -463,10 +462,10 @@ void HandleCommand(UINT command) {
         ApplyCatSettings();
         WriteSetting(L"Coat", static_cast<DWORD>(g.coat));
         Render();
-    } else if (command == kCmdStylePixel || command == kCmdStyleCartoon) {
-        g.cartoon = command == kCmdStyleCartoon;
+    } else if (command >= kCmdStyleBase && command < kCmdStyleBase + CAT_STYLE_COUNT) {
+        g.style = static_cast<int>(command - kCmdStyleBase);
         ApplyCatSettings();
-        WriteSetting(L"Cartoon", g.cartoon ? 1 : 0);
+        WriteSetting(L"Style", static_cast<DWORD>(g.style));
         Render();
     } else if (command == kCmdBubbles) {
         g.bubbles = !g.bubbles;
@@ -486,11 +485,14 @@ void ShowMenu() {
         swprintf(label, 16, L"%d×", s);
         AppendMenuW(sizeMenu, MF_STRING | (s == g.scale ? MF_CHECKED : MF_UNCHECKED), kCmdScaleBase + s, label);
     }
+    static const wchar_t *const stylesEn[] = {L"Pixel", L"Cartoon", L"Pencil sketch", L"Neon"};
+    static const wchar_t *const stylesRu[] = {L"Пиксельный", L"Мультяшный", L"Карандаш", L"Неон"};
+    static_assert(sizeof(stylesEn) / sizeof(stylesEn[0]) == CAT_STYLE_COUNT, "a name for every style");
     HMENU styleMenu = CreatePopupMenu();
-    AppendMenuW(styleMenu, MF_STRING | (g.cartoon ? MF_UNCHECKED : MF_CHECKED), kCmdStylePixel,
-                Text(L"Pixel", L"Пиксельный"));
-    AppendMenuW(styleMenu, MF_STRING | (g.cartoon ? MF_CHECKED : MF_UNCHECKED), kCmdStyleCartoon,
-                Text(L"Cartoon", L"Мультяшный"));
+    for (int i = 0; i < CAT_STYLE_COUNT; ++i) {
+        AppendMenuW(styleMenu, MF_STRING | (i == g.style ? MF_CHECKED : MF_UNCHECKED), kCmdStyleBase + i,
+                    Text(stylesEn[i], stylesRu[i]));
+    }
     static const wchar_t *const coatsEn[] = {L"Ginger", L"Grey tabby", L"Black", L"Tuxedo",
                                              L"White", L"Siamese", L"Vantablack", L"Calico"};
     static const wchar_t *const coatsRu[] = {L"Рыжий", L"Серый полосатый", L"Чёрный", L"Смокинг",
@@ -652,7 +654,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     g.leftHanded = ReadSetting(L"LeftHanded", 0) != 0;
     g.fullKeyboard = ReadSetting(L"FullKeyboard", 0) != 0;
     g.bubbles = ReadSetting(L"Bubbles", 1) != 0;
-    g.cartoon = ReadSetting(L"Cartoon", 0) != 0;
+    // "Style" replaced the older "Cartoon" switch.
+    g.style = static_cast<int>(ReadSetting(L"Style", ReadSetting(L"Cartoon", 0) ? CAT_STYLE_CARTOON : CAT_STYLE_PIXEL));
+    if (g.style < 0 || g.style >= CAT_STYLE_COUNT) g.style = CAT_STYLE_PIXEL;
     g.coat = static_cast<int>(ReadSetting(L"Coat", CAT_COAT_GINGER));
     if (g.coat < 0 || g.coat >= CAT_COAT_COUNT) g.coat = CAT_COAT_GINGER;
     for (int part = 0; part < CAT_PART_COUNT; ++part) {

@@ -11,8 +11,9 @@ enum Strings {
     static let leftHanded = pick("Left-Handed", "Левша")
     static let bubbles = pick("Key Bubbles", "Облачка с клавишами")
     static let style = pick("Style", "Стиль")
-    static let stylePixel = pick("Pixel", "Пиксельный")
-    static let styleCartoon = pick("Cartoon", "Мультяшный")
+    /// In the order of CAT_STYLE_*.
+    static let styles = [pick("Pixel", "Пиксельный"), pick("Cartoon", "Мультяшный"),
+                         pick("Pencil Sketch", "Карандаш"), pick("Neon", "Неон")]
     static let coat = pick("Coat", "Окрас")
     /// In the order of CAT_COAT_*.
     static let coats = [

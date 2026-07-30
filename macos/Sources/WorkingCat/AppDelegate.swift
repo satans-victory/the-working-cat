@@ -39,9 +39,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { defaults.set(newValue, forKey: "bubbles") }
     }
 
-    private var cartoon: Bool {
-        get { defaults.bool(forKey: "cartoon") }
-        set { defaults.set(newValue, forKey: "cartoon") }
+    private var style: Int {
+        get {
+            if defaults.object(forKey: "style") == nil { // settings from versions with a cartoon switch
+                return defaults.bool(forKey: "cartoon") ? Int(CAT_STYLE_CARTOON) : Int(CAT_STYLE_PIXEL)
+            }
+            let value = defaults.integer(forKey: "style")
+            return (0..<Int(CAT_STYLE_COUNT)).contains(value) ? value : 0
+        }
+        set { defaults.set(newValue, forKey: "style") }
     }
 
     private var coat: Int {
@@ -188,7 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cat_set_left_handed(cat, leftHanded ? 1 : 0)
         cat_set_keyboard(cat, Int32(fullKeyboard ? CAT_KEYBOARD_FULL : CAT_KEYBOARD_SIMPLE))
         cat_set_bubbles(cat, bubbles ? 1 : 0)
-        cat_set_style(cat, Int32(cartoon ? CAT_STYLE_CARTOON : CAT_STYLE_PIXEL))
+        cat_set_style(cat, Int32(style))
         cat_set_coat(cat, Int32(coat))
         for part in 0..<Int(CAT_PART_COUNT) {
             cat_set_color(cat, Int32(part), Int32(defaults.integer(forKey: "color\(part)")))
@@ -232,11 +238,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(sizeItem)
 
         let styleMenu = NSMenu()
-        for (title, isCartoon) in [(Strings.stylePixel, false), (Strings.styleCartoon, true)] {
+        for (index, title) in Strings.styles.enumerated() where index < Int(CAT_STYLE_COUNT) {
             let item = NSMenuItem(title: title, action: #selector(chooseStyle(_:)), keyEquivalent: "")
             item.target = self
-            item.tag = isCartoon ? 1 : 0
-            item.state = isCartoon == cartoon ? .on : .off
+            item.tag = index
+            item.state = index == style ? .on : .off
             styleMenu.addItem(item)
         }
         let styleItem = NSMenuItem(title: Strings.style, action: nil, keyEquivalent: "")
@@ -320,7 +326,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func chooseStyle(_ sender: NSMenuItem) {
-        cartoon = sender.tag == 1
+        style = sender.tag
         applyCatSettings()
     }
 
