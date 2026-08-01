@@ -133,6 +133,16 @@ void cat_set_style(CatState *cat, int style);
 #define CAT_COAT_COUNT 8
 void cat_set_coat(CatState *cat, int coat);
 
+/* How outlines are drawn (in every style). */
+#define CAT_OUTLINE_NORMAL 0
+#define CAT_OUTLINE_THIN 1
+#define CAT_OUTLINE_THICK 2
+#define CAT_OUTLINE_TINTED 3  /* a darker shade of each part's own colour */
+#define CAT_OUTLINE_STICKER 4 /* plus a white border around everything */
+#define CAT_OUTLINE_NONE 5
+#define CAT_OUTLINE_COUNT 6
+void cat_set_outline(CatState *cat, int outline);
+
 /* Colours of the parts; choice 0 is the default, the comments list the choices. */
 #define CAT_PART_EYES 0
 #define CAT_PART_WHISKERS 1

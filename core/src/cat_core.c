@@ -260,6 +260,7 @@ typedef struct {
     int blocked;                  /* the app cannot see the keyboard */
     int coat;                     /* CAT_COAT_* */
     int colors[CAT_PART_COUNT];   /* colour choices */
+    int outline;                  /* CAT_OUTLINE_* */
     int tail;
     int zzz;                      /* 0 awake, else number of Z's */
     PoseBubble bubbles[MAX_BUBBLES];
@@ -299,6 +300,7 @@ struct CatState {
     int keyboard_blocked;
     int coat;
     int colors[CAT_PART_COUNT];
+    int outline;
 
     Pose last_pose;
 };
@@ -414,6 +416,23 @@ static void draw_line(Image *im, int x0, int y0, int x1, int y1, uint32_t c) {
     }
 }
 
+static uint32_t mix(uint32_t a, uint32_t b, float t) {
+    int r = (int)(((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t + 0.5f);
+    int g = (int)(((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t + 0.5f);
+    int bl = (int)((a & 255) * (1 - t) + (b & 255) * t + 0.5f);
+    return (uint32_t)(r << 16 | g << 8 | bl);
+}
+
+static float luma(uint32_t c) {
+    return (0.30f * ((c >> 16) & 255) + 0.59f * ((c >> 8) & 255) + 0.11f * (c & 255)) / 255.0f;
+}
+
+/* Outline colour that follows the colour of the part ("tinted" outlines). */
+static uint32_t darker(uint32_t c) { return mix(c, 0x1E141Cu, 0.55f); }
+
+/* Outline style being drawn (set by the renderers). */
+static int outline_mode = CAT_OUTLINE_NORMAL;
+
 /* Straight-alpha "over": put colour (r, g, b) with opacity a onto pixel p. */
 static void blend(uint8_t *p, int r, int g, int b, int a) {
     int da = p[3], oa;
@@ -431,22 +450,55 @@ static void blend(uint8_t *p, int r, int g, int b, int a) {
     p[3] = (uint8_t)oa;
 }
 
-/* Put `layer` onto `dst` with opacity `alpha` (0..255), adding a 1px outline
-   around its opaque pixels. */
+/* An opaque pixel of the layer next to (x, y) (also two pixels away when `far`). */
+static const uint8_t *neighbour(const Image *layer, int x, int y, int far) {
+    static const int near4[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    static const int far8[8][2] = {{-2, 0}, {2, 0}, {0, -2}, {0, 2}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
+    int i;
+    for (i = 0; i < 4; i++)
+        if (opaque(layer, x + near4[i][0], y + near4[i][1]))
+            return layer->px + ((y + near4[i][1]) * W + x + near4[i][0]) * 4;
+    for (i = 0; far && i < 8; i++)
+        if (opaque(layer, x + far8[i][0], y + far8[i][1]))
+            return layer->px + ((y + far8[i][1]) * W + x + far8[i][0]) * 4;
+    return NULL;
+}
+
+/* Put `layer` onto `dst` with opacity `alpha` (0..255), adding an outline in the
+   current style around its opaque pixels. */
 static void composite_alpha(Image *dst, const Image *layer, uint32_t outline, int alpha) {
     int x, y;
+    int far = outline_mode == CAT_OUTLINE_THICK;
+    int line_alpha = outline_mode == CAT_OUTLINE_THIN ? alpha / 2 : alpha;
     for (y = 0; y < H; y++) {
         for (x = 0; x < W; x++) {
             uint8_t *p = dst->px + (y * W + x) * 4;
+            const uint8_t *q;
+            uint32_t c = outline;
             if (opaque(layer, x, y)) {
-                const uint8_t *q = layer->px + (y * W + x) * 4;
+                q = layer->px + (y * W + x) * 4;
                 blend(p, q[0], q[1], q[2], alpha);
-            } else if (opaque(layer, x - 1, y) || opaque(layer, x + 1, y) ||
-                       opaque(layer, x, y - 1) || opaque(layer, x, y + 1)) {
-                blend(p, (int)(outline >> 16) & 255, (int)(outline >> 8) & 255, (int)outline & 255, alpha);
+                continue;
             }
+            if (outline_mode == CAT_OUTLINE_NONE || !(q = neighbour(layer, x, y, far))) continue;
+            if (outline_mode == CAT_OUTLINE_TINTED && outline != 0)
+                c = darker((uint32_t)q[0] << 16 | (uint32_t)q[1] << 8 | q[2]);
+            blend(p, (int)(c >> 16) & 255, (int)(c >> 8) & 255, (int)c & 255, line_alpha);
         }
     }
+}
+
+/* "Sticker" outlines: a white border around everything, like a die-cut sticker. */
+static void sticker_pixels(Image *canvas) {
+    static Image copy;
+    int x, y;
+    copy = *canvas;
+    for (y = 0; y < H; y++)
+        for (x = 0; x < W; x++)
+            if (!opaque(&copy, x, y) && neighbour(&copy, x, y, 0)) {
+                uint8_t *p = canvas->px + (y * W + x) * 4;
+                p[0] = p[1] = p[2] = p[3] = 255;
+            }
 }
 
 static void composite(Image *dst, const Image *layer, uint32_t outline) {
@@ -648,7 +700,12 @@ static void draw_bubbles(Image *canvas, Image *layer, const Pose *p, int right) 
         erase(layer, x0, y1);
         erase(layer, x1, y1);
         draw_text(layer, x0 + 2, y0 + 2, b->label, C_OUT);
-        composite_alpha(canvas, layer, C_OUT, b->alpha * 255 / 8);
+        {
+            int mode = outline_mode; /* bubbles always keep a plain outline */
+            outline_mode = CAT_OUTLINE_NORMAL;
+            composite_alpha(canvas, layer, C_OUT, b->alpha * 255 / 8);
+            outline_mode = mode;
+        }
         right = x0 - 3;
     }
 }
@@ -926,6 +983,7 @@ static void use_colors(const Pose *p) {
     keyboard_theme = &KEYBOARDS[p->colors[CAT_PART_KEYBOARD]];
     mouse_theme = &MICE[p->colors[CAT_PART_MOUSE]];
     pad_theme = &PADS[p->colors[CAT_PART_PAD]];
+    outline_mode = p->outline;
 }
 
 /* ---------------------------------------------------------------- cartoon skin */
@@ -937,7 +995,7 @@ static void use_colors(const Pose *p) {
  * outline colour first, then all of them in their own colours.
  */
 
-#define OUTLINE_W 0.55f
+#define OUTLINE_W 0.55f /* normal outline width (Smooth.ow is the one in use) */
 #define INK 0xFF000000u /* "outline colour": resolved by the style when drawn */
 
 typedef struct {
@@ -951,6 +1009,7 @@ typedef struct {
     int mode;             /* CAT_STYLE_CARTOON, _SKETCH or _NEON */
     uint32_t neon;        /* glow colour of the part (neon style; 0 = no glow) */
     int exact;            /* draw colours as given (eyes) */
+    float ow;             /* outline width for the current outline style */
 } Smooth;
 
 typedef float (*SdfFn)(const float *k, float x, float y);
@@ -1006,16 +1065,6 @@ static void sm_raw(Smooth *c, SdfFn f, const float *k, float bx0, float by0, flo
 #define C_GRAPHITE 0x3C3C46u /* sketch lines */
 #define C_PAPER 0xFFFCF4u    /* what sketch colours fade towards */
 
-static uint32_t mix(uint32_t a, uint32_t b, float t) {
-    int r = (int)(((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t + 0.5f);
-    int g = (int)(((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t + 0.5f);
-    int bl = (int)((a & 255) * (1 - t) + (b & 255) * t + 0.5f);
-    return (uint32_t)(r << 16 | g << 8 | bl);
-}
-
-static float luma(uint32_t c) {
-    return (0.30f * ((c >> 16) & 255) + 0.59f * ((c >> 8) & 255) + 0.11f * (c & 255)) / 255.0f;
-}
 
 /* A glowing version of a colour for the neon style. */
 static uint32_t neon_of(uint32_t c) {
@@ -1029,6 +1078,7 @@ static uint32_t neon_of(uint32_t c) {
 /* Draw a shape in the current style: INK means outline/line, anything else a fill. */
 static void sm_shape(Smooth *c, SdfFn f, const float *k, float bx0, float by0, float bx1, float by1,
                      float grow, uint32_t color) {
+    if (color == INK && outline_mode == CAT_OUTLINE_NONE && grow >= 0.5f * OUTLINE_W) return;
     if (c->mode == CAT_STYLE_SKETCH && !c->exact) {
         if (color == INK) { /* a pencil goes round a few times, never quite on the same line */
             static const float wobble[3][2] = {{0.17f, -0.11f}, {-0.13f, 0.15f}, {0.04f, 0.06f}};
@@ -1064,8 +1114,68 @@ static void sm_shape(Smooth *c, SdfFn f, const float *k, float bx0, float by0, f
     sm_raw(c, f, k, bx0, by0, bx1, by1, grow, color, 1.0f);
 }
 
-/* Glow colour for a part: the cat's from its fur (none for Vantablack). */
-static void set_neon(Smooth *c, uint32_t base) { c->neon = neon_of(base); }
+/* Colours of a part's lines: its glow (neon) and its outline, which follows the
+   part's own colour with tinted outlines. ink 0 (Vantablack) never changes. */
+static void part_colors(Smooth *c, uint32_t base, uint32_t ink) {
+    c->neon = ink == 0 ? 0 : neon_of(base);
+    c->ink = outline_mode == CAT_OUTLINE_TINTED && ink != 0 ? darker(base) : ink;
+}
+
+/* "Sticker" outlines: a white border of `radius` pixels around the whole
+   picture (exact distance, computed row by row then column by column). */
+static void sticker_border(Smooth *c, float radius) {
+    int w = c->w, h = c->h, R = (int)ceilf(radius) + 1, x, y, dy;
+    float *dist = (float *)malloc(sizeof(float) * (size_t)w * h);
+    if (!dist) return;
+    for (y = 0; y < h; y++) {
+        const uint8_t *row = c->px + (size_t)y * w * 4;
+        float *d = dist + (size_t)y * w;
+        int last = -1000000;
+        for (x = 0; x < w; x++) {
+            if (row[x * 4 + 3] >= 128) last = x;
+            d[x] = (float)(x - last);
+        }
+        last = 1000000;
+        for (x = w - 1; x >= 0; x--) {
+            if (row[x * 4 + 3] >= 128) last = x;
+            if ((float)(last - x) < d[x]) d[x] = (float)(last - x);
+            if (d[x] > (float)R) d[x] = (float)R;
+        }
+    }
+    for (x = 0; x < w; x++) {
+        float *col = dist + x;
+        float *best = (float *)malloc(sizeof(float) * (size_t)h);
+        if (!best) break;
+        for (y = 0; y < h; y++) {
+            float b = (float)(R * R);
+            for (dy = -R; dy <= R; dy++) {
+                float dh, d2;
+                if (y + dy < 0 || y + dy >= h) continue;
+                dh = col[(size_t)(y + dy) * w];
+                d2 = dh * dh + (float)(dy * dy);
+                if (d2 < b) b = d2;
+            }
+            best[y] = b;
+        }
+        for (y = 0; y < h; y++) {
+            uint8_t *p = c->px + ((size_t)y * w + x) * 4;
+            float cov = radius + 0.5f - sqrtf(best[y]);
+            int a = p[3], wa, oa;
+            if (cov <= 0.0f || a == 255) continue;
+            if (cov > 1.0f) cov = 1.0f;
+            wa = (int)(cov * 255.0f);
+            oa = a + wa * (255 - a) / 255;
+            if (oa == 0) continue;
+            /* the picture stays on top of the white */
+            p[0] = (uint8_t)((p[0] * a + 255 * wa * (255 - a) / 255) / oa);
+            p[1] = (uint8_t)((p[1] * a + 255 * wa * (255 - a) / 255) / oa);
+            p[2] = (uint8_t)((p[2] * a + 255 * wa * (255 - a) / 255) / oa);
+            p[3] = (uint8_t)oa;
+        }
+        free(best);
+    }
+    free(dist);
+}
 
 static float sdf_ellipse(const float *k, float x, float y) {
     float dx = x - k[0], dy = y - k[1];
@@ -1182,7 +1292,7 @@ static void toon_tail(Smooth *c, int sway) {
     pts[2][0] = 61.5f + sway * 0.5f; pts[2][1] = 24.5f;
     pts[3][0] = 61.0f + sway;        pts[3][1] = 18.0f;
     for (pass = 0; pass < 2; pass++) {
-        float g = pass ? 0.0f : OUTLINE_W, px, py;
+        float g = pass ? 0.0f : c->ow, px, py;
         spline((const float (*)[2])pts, 4, 0.0f, &px, &py);
         for (i = 1; i <= steps; i++) {
             float x, y;
@@ -1209,7 +1319,7 @@ static void sm_patch(Smooth *c, float cx, float cy, float rx, float ry, float hx
 }
 
 static void toon_body(Smooth *c) {
-    sm_ellipse(c, 40.0f, 38.0f, 14.0f, 12.0f, OUTLINE_W, INK);
+    sm_ellipse(c, 40.0f, 38.0f, 14.0f, 12.0f, c->ow, INK);
     sm_ellipse(c, 40.0f, 38.0f, 14.0f, 12.0f, 0.0f, coat->fur);
     if (coat->patch_a) sm_patch(c, 50.0f, 35.0f, 6.0f, 5.0f, 40.0f, 38.0f, 14.0f, 12.0f, coat->patch_a);
     sm_ellipse(c, 40.0f, 33.5f, 6.5f, 5.5f, 0.0f, coat->chest);
@@ -1236,7 +1346,7 @@ static void toon_eye(Smooth *c, float x, float y, int state, uint32_t iris) {
 static void toon_head(Smooth *c, int eyes, int look_x, int look_y, int smile) {
     int pass;
     for (pass = 0; pass < 2; pass++) {
-        float g = pass ? 0.0f : OUTLINE_W;
+        float g = pass ? 0.0f : c->ow;
         sm_triangle(c, 25.6f, 12.5f, 28.2f, 2.4f, 36.4f, 8.0f, g + 0.6f, pass ? coat->ear_l : INK);
         sm_triangle(c, 54.4f, 12.5f, 51.8f, 2.4f, 43.6f, 8.0f, g + 0.6f, pass ? coat->ear_r : INK);
         sm_ellipse(c, 40.0f, 17.0f, 15.0f, 11.6f, g, pass ? coat->fur : INK);
@@ -1295,7 +1405,7 @@ static void toon_head(Smooth *c, int eyes, int look_x, int look_y, int smile) {
 
 static void toon_desk(Smooth *c) {
     float x1 = (float)W - 0.6f;
-    sm_rrect(c, 0.6f, 33.6f, x1, 59.4f, 1.6f, OUTLINE_W, INK);
+    sm_rrect(c, 0.6f, 33.6f, x1, 59.4f, 1.6f, c->ow, INK);
     sm_rrect(c, 0.6f, 33.6f, x1, 59.4f, 1.6f, 0.0f, C_DESK);
     sm_clip(c, 0.0f, 51.0f, (float)W, 52.0f);
     sm_rrect(c, 0.6f, 33.6f, x1, 59.4f, 1.6f, 0.0f, C_DESK_L);
@@ -1312,7 +1422,7 @@ static void toon_keyboard(Smooth *c, const Layout *L, const uint32_t *lit) {
     int i, n = L->full ? full_count : simple_count;
     float x0 = L->keyboard.x0 + 0.6f, y0 = L->keyboard.y0 + 0.6f;
     float x1 = L->keyboard.x1 + 0.4f, y1 = L->keyboard.y1 + 0.4f;
-    sm_rrect(c, x0, y0, x1, y1, 1.3f, OUTLINE_W, INK);
+    sm_rrect(c, x0, y0, x1, y1, 1.3f, c->ow, INK);
     sm_rrect(c, x0, y0, x1, y1, 1.3f, 0.0f, C_CASE);
     for (i = 0; i < n; i++) {
         const Key *k = layout_key(L, i);
@@ -1335,15 +1445,15 @@ static void toon_mouse(Smooth *c, const Layout *L, const Pose *p) {
     float px0 = L->pad.x0 + 0.6f, py0 = L->pad.y0 + 0.6f, px1 = L->pad.x1 + 0.4f, py1 = L->pad.y1 + 0.4f;
     uint32_t wheel = (p->wheel || (p->buttons & (1 << CAT_BUTTON_MIDDLE))) ? C_HOT : C_WHEEL;
 
-    set_neon(c, C_PAD);
-    sm_rrect(c, px0, py0, px1, py1, 1.5f, OUTLINE_W, INK);
+    part_colors(c, C_PAD, C_OUT);
+    sm_rrect(c, px0, py0, px1, py1, 1.5f, c->ow, INK);
     sm_rrect(c, px0, py0, px1, py1, 1.5f, 0.0f, C_PAD);
     sm_clip(c, 0.0f, py0, (float)W, py0 + 1.2f);
     sm_rrect(c, px0, py0, px1, py1, 1.5f, 0.0f, C_PAD_L);
     sm_noclip(c);
 
-    set_neon(c, C_MOUSE);
-    sm_rrect(c, x0, y0, x1, y1, 3.3f, OUTLINE_W, INK);
+    part_colors(c, C_MOUSE, C_OUT);
+    sm_rrect(c, x0, y0, x1, y1, 3.3f, c->ow, INK);
     sm_rrect(c, x0, y0, x1, y1, 3.3f, 0.0f, C_MOUSE);
     sm_clip(c, 0.0f, my + 5.0f, (float)W, 80.0f);
     sm_rrect(c, x0, y0, x1, y1, 3.3f, 0.0f, C_MOUSE_S);
@@ -1366,8 +1476,8 @@ static void toon_mouse(Smooth *c, const Layout *L, const Pose *p) {
 
 static void toon_arm(Smooth *c, float sx, float sy, int px, int py) {
     float x = px + 0.5f, y = py + 0.5f;
-    sm_capsule(c, sx, sy, x, y, 2.6f, OUTLINE_W, INK);
-    sm_ellipse(c, x, y, 3.2f, 3.0f, OUTLINE_W, INK);
+    sm_capsule(c, sx, sy, x, y, 2.6f, c->ow, INK);
+    sm_ellipse(c, x, y, 3.2f, 3.0f, c->ow, INK);
     sm_capsule(c, sx, sy, x, y, 2.6f, 0.0f, coat->leg);
     sm_ellipse(c, x, y, 3.2f, 3.0f, 0.0f, coat->paw);
     sm_capsule(c, x - 0.95f, y + 1.4f, x - 1.05f, y + 2.6f, 0.18f, 0.0f, coat->paw == coat->leg ? ink_or(coat->whisker) : INK);
@@ -1461,24 +1571,22 @@ static void render_cartoon(const Pose *p, Smooth *c) {
     use_colors(p);
     memset(c->px, 0, (size_t)c->w * c->h * 4);
     c->alpha = 1.0f;
+    c->ow = outline_mode == CAT_OUTLINE_THIN ? 0.3f : outline_mode == CAT_OUTLINE_THICK ? 1.0f : OUTLINE_W;
     sm_noclip(c);
 
     sm_origin(c, (float)L.cat_ox, (float)TOP);
-    c->ink = coat->outline;
-    c->neon = coat->outline == 0 ? 0 : neon_of(coat->fur);
+    part_colors(c, coat->fur, coat->outline);
     toon_tail(c, p->tail);
     toon_body(c);
     toon_head(c, p->eyes, p->look_x, p->look_y, p->smile);
 
     sm_origin(c, 0.0f, (float)TOP);
-    c->ink = C_OUT;
-    set_neon(c, C_DESK);
+    part_colors(c, C_DESK, C_OUT);
     toon_desk(c);
-    set_neon(c, C_CASE);
+    part_colors(c, C_CASE, C_OUT);
     toon_keyboard(c, &L, p->keys);
     toon_mouse(c, &L, p);
-    c->ink = coat->outline;
-    c->neon = coat->outline == 0 ? 0 : neon_of(coat->fur);
+    part_colors(c, coat->fur, coat->outline);
     for (i = 0; i < 2; i++) toon_arm(c, L.shoulder_x[i], SHOULDER_Y, p->paw_x[i], p->paw_y[i]);
     c->ink = C_OUT;
     c->neon = 0xFFD25Cu;
@@ -1496,6 +1604,7 @@ static void render_cartoon(const Pose *p, Smooth *c) {
         sm_origin(c, 0.0f, 0.0f);
         toon_bubbles(c, p, right > W - 3 ? W - 3 : right);
     }
+    if (outline_mode == CAT_OUTLINE_STICKER) sticker_border(c, 1.1f * c->s);
 }
 
 /* ---------------------------------------------------------------- state */
@@ -1581,6 +1690,7 @@ static void make_pose(const CatState *c, Pose *p) {
     p->blocked = c->keyboard_blocked;
     p->coat = c->coat;
     memcpy(p->colors, c->colors, sizeof p->colors);
+    p->outline = c->outline;
     p->left_handed = c->left_handed;
     p->full = c->full_keyboard;
     p->mouse_x = (int)floorf(c->mouse_x + 0.5f);
@@ -1661,6 +1771,7 @@ static void render_pose(const Pose *p, Image *canvas) {
         origin(canvas, &layer, 0, 0);
         draw_bubbles(canvas, &layer, p, right > W - 3 ? W - 3 : right);
     }
+    if (outline_mode == CAT_OUTLINE_STICKER) sticker_pixels(canvas);
 }
 
 static void spawn_bubble(CatState *c, int row, float x, const char *label) {
@@ -1768,6 +1879,10 @@ void cat_set_bubbles(CatState *c, int on) {
 void cat_set_pc_labels(CatState *c, int on) { c->pc_labels = on != 0; }
 
 void cat_set_keyboard_blocked(CatState *c, int blocked) { c->keyboard_blocked = blocked != 0; }
+
+void cat_set_outline(CatState *c, int outline) {
+    c->outline = outline >= 0 && outline < CAT_OUTLINE_COUNT ? outline : CAT_OUTLINE_NORMAL;
+}
 
 int cat_color_count(int part) { return part >= 0 && part < CAT_PART_COUNT ? COLOR_COUNTS[part] : 0; }
 
@@ -1974,6 +2089,7 @@ void cat_render_icon(uint8_t *rgba) {
     int y;
     coat = &COATS[CAT_COAT_GINGER];
     eye_choice = whisker_choice = 0;
+    outline_mode = CAT_OUTLINE_NORMAL;
     origin(&canvas, &layer, 0, 0);
     clear(&canvas);
     draw_head(&canvas, &layer, EYES_OPEN, 0, 0, 0, 0);

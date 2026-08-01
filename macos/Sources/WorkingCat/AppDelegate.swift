@@ -196,6 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cat_set_bubbles(cat, bubbles ? 1 : 0)
         cat_set_style(cat, Int32(style))
         cat_set_coat(cat, Int32(coat))
+        cat_set_outline(cat, Int32(defaults.integer(forKey: "outline")))
         for part in 0..<Int(CAT_PART_COUNT) {
             cat_set_color(cat, Int32(part), Int32(defaults.integer(forKey: "color\(part)")))
         }
@@ -248,6 +249,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let styleItem = NSMenuItem(title: Strings.style, action: nil, keyEquivalent: "")
         styleItem.submenu = styleMenu
         menu.addItem(styleItem)
+
+        let outlineMenu = NSMenu()
+        let outline = defaults.integer(forKey: "outline")
+        for (index, title) in Strings.outlines.enumerated() where index < Int(CAT_OUTLINE_COUNT) {
+            let item = NSMenuItem(title: title, action: #selector(chooseOutline(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index
+            item.state = index == outline ? .on : .off
+            outlineMenu.addItem(item)
+        }
+        let outlineItem = NSMenuItem(title: Strings.outline, action: nil, keyEquivalent: "")
+        outlineItem.submenu = outlineMenu
+        menu.addItem(outlineItem)
 
         let coatMenu = NSMenu()
         for (index, title) in Strings.coats.enumerated() {
@@ -327,6 +341,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func chooseStyle(_ sender: NSMenuItem) {
         style = sender.tag
+        applyCatSettings()
+    }
+
+    @objc private func chooseOutline(_ sender: NSMenuItem) {
+        defaults.set(sender.tag, forKey: "outline")
         applyCatSettings()
     }
 

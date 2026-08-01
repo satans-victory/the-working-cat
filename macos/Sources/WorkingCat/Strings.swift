@@ -14,6 +14,10 @@ enum Strings {
     /// In the order of CAT_STYLE_*.
     static let styles = [pick("Pixel", "Пиксельный"), pick("Cartoon", "Мультяшный"),
                          pick("Pencil Sketch", "Карандаш"), pick("Neon", "Неон")]
+    static let outline = pick("Outline", "Контур")
+    /// In the order of CAT_OUTLINE_*.
+    static let outlines = [pick("Normal", "Обычный"), pick("Thin", "Тонкий"), pick("Thick", "Толстый"),
+                           pick("Tinted", "В цвет"), pick("Sticker", "Наклейка"), pick("None", "Без контура")]
     static let coat = pick("Coat", "Окрас")
     /// In the order of CAT_COAT_*.
     static let coats = [
