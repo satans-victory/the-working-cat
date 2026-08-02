@@ -135,6 +135,20 @@ func frames() -> [(String, OpaquePointer)] {
     tick(lefty, seconds: 0.05)
     result.append(("left-handed", lefty))
 
+    // Flying letters: types M, E, O, W with pauses, so they are at different heights.
+    let flying = cat_create(7)!
+    cat_set_bubbles(flying, Int32(CAT_BUBBLES_FLOAT))
+    cat_mouse_move(flying, 0.5, 0.5)
+    tick(flying, seconds: 0.5)
+    for (id, x, row) in [(20, Float(8.75), CAT_ROW_BOTTOM), (21, Float(4.0), CAT_ROW_TOP),
+                         (22, Float(10.0), CAT_ROW_TOP), (23, Float(3.0), CAT_ROW_TOP)] {
+        cat_key(flying, Int32(id), 1, x, Int32(row))
+        tick(flying, seconds: 0.08)
+        cat_key(flying, Int32(id), 0, x, Int32(row))
+        tick(flying, seconds: 0.2)
+    }
+    result.append(("flying-letters", flying))
+
     let petted = cat_create(7)!
     cat_mouse_move(petted, 0.5, 0.5)
     tick(petted, seconds: 0.5)

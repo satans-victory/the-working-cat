@@ -79,8 +79,11 @@ void cat_key(CatState *cat, int key_id, int down, float x, int row);
  */
 void cat_key_named(CatState *cat, int key_id, int down, float x, int row, const char *label);
 
-/* Show (1, default) or hide (0) the bubbles with the names of pressed keys. */
-void cat_set_bubbles(CatState *cat, int on);
+/* How the names of pressed keys are shown. */
+#define CAT_BUBBLES_OFF 0
+#define CAT_BUBBLES_CLOUDS 1 /* a row of clouds above the cat (default) */
+#define CAT_BUBBLES_FLOAT 2  /* each name flies up from its key and fades away */
+void cat_set_bubbles(CatState *cat, int mode);
 
 /* Name modifier keys the Windows way (Ctrl, Win, Alt, Backspace) in key bubbles. */
 void cat_set_pc_labels(CatState *cat, int on);

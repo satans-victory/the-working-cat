@@ -9,7 +9,9 @@ enum Strings {
     static let alwaysOnTop = pick("Always on Top", "Поверх всех окон")
     static let moveToCorner = pick("Move to Corner", "Вернуть в угол")
     static let leftHanded = pick("Left-Handed", "Левша")
-    static let bubbles = pick("Key Bubbles", "Облачка с клавишами")
+    static let bubbles = pick("Key Names", "Названия клавиш")
+    /// In the order of CAT_BUBBLES_*.
+    static let bubbleModes = [pick("Off", "Выкл"), pick("Clouds", "Облачка"), pick("Flying Letters", "Взлетающие буквы")]
     static let style = pick("Style", "Стиль")
     /// In the order of CAT_STYLE_*.
     static let styles = [pick("Pixel", "Пиксельный"), pick("Cartoon", "Мультяшный"),

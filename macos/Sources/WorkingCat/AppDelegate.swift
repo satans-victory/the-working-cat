@@ -34,9 +34,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { defaults.set(newValue, forKey: "leftHanded") }
     }
 
-    private var bubbles: Bool {
-        get { defaults.object(forKey: "bubbles") as? Bool ?? true }
-        set { defaults.set(newValue, forKey: "bubbles") }
+    private var bubbleMode: Int {
+        get {
+            if defaults.object(forKey: "bubbleMode") == nil { // settings from versions with an on/off switch
+                return defaults.object(forKey: "bubbles") as? Bool ?? true ? Int(CAT_BUBBLES_CLOUDS) : Int(CAT_BUBBLES_OFF)
+            }
+            let value = defaults.integer(forKey: "bubbleMode")
+            return (Int(CAT_BUBBLES_OFF)...Int(CAT_BUBBLES_FLOAT)).contains(value) ? value : Int(CAT_BUBBLES_CLOUDS)
+        }
+        set { defaults.set(newValue, forKey: "bubbleMode") }
     }
 
     private var style: Int {
@@ -193,7 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func applyCatSettings() {
         cat_set_left_handed(cat, leftHanded ? 1 : 0)
         cat_set_keyboard(cat, Int32(fullKeyboard ? CAT_KEYBOARD_FULL : CAT_KEYBOARD_SIMPLE))
-        cat_set_bubbles(cat, bubbles ? 1 : 0)
+        cat_set_bubbles(cat, Int32(bubbleMode))
         cat_set_style(cat, Int32(style))
         cat_set_coat(cat, Int32(coat))
         cat_set_outline(cat, Int32(defaults.integer(forKey: "outline")))
@@ -311,9 +317,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         handItem.target = self
         handItem.state = leftHanded ? .on : .off
 
-        let bubblesItem = menu.addItem(withTitle: Strings.bubbles, action: #selector(toggleBubbles), keyEquivalent: "")
-        bubblesItem.target = self
-        bubblesItem.state = bubbles ? .on : .off
+        let bubblesMenu = NSMenu()
+        for (index, title) in Strings.bubbleModes.enumerated() {
+            let item = NSMenuItem(title: title, action: #selector(chooseBubbles(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index
+            item.state = index == bubbleMode ? .on : .off
+            bubblesMenu.addItem(item)
+        }
+        let bubblesItem = NSMenuItem(title: Strings.bubbles, action: nil, keyEquivalent: "")
+        bubblesItem.submenu = bubblesMenu
+        menu.addItem(bubblesItem)
 
         let topItem = menu.addItem(withTitle: Strings.alwaysOnTop, action: #selector(toggleOnTop), keyEquivalent: "")
         topItem.target = self
@@ -364,8 +378,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         applyCatSettings()
     }
 
-    @objc private func toggleBubbles() {
-        bubbles.toggle()
+    @objc private func chooseBubbles(_ sender: NSMenuItem) {
+        bubbleMode = sender.tag
         applyCatSettings()
     }
 

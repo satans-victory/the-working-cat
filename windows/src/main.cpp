@@ -50,7 +50,7 @@ enum Command : UINT {
     kCmdLeftHanded = 203,
     kCmdKeyboardSimple = 204,
     kCmdKeyboardFull = 205,
-    kCmdBubbles = 206,
+    kCmdBubbleBase = 220, // + CAT_BUBBLES_*
     kCmdStyleBase = 210, // + CAT_STYLE_*
     kCmdCoatBase = 300,  // + CAT_COAT_*
     kCmdColorBase = 400,   // + part * 20 + choice
@@ -104,7 +104,7 @@ struct App {
     bool topmost = true;
     bool leftHanded = false;
     bool fullKeyboard = false;
-    bool bubbles = true;
+    int bubbleMode = CAT_BUBBLES_CLOUDS;
     int style = CAT_STYLE_PIXEL;
     int coat = CAT_COAT_GINGER;
     int colors[CAT_PART_COUNT] = {};
@@ -422,7 +422,7 @@ void RemoveTrayIcon() {
 void ApplyCatSettings() {
     cat_set_left_handed(g.cat, g.leftHanded ? 1 : 0);
     cat_set_keyboard(g.cat, g.fullKeyboard ? CAT_KEYBOARD_FULL : CAT_KEYBOARD_SIMPLE);
-    cat_set_bubbles(g.cat, g.bubbles ? 1 : 0);
+    cat_set_bubbles(g.cat, g.bubbleMode);
     cat_set_style(g.cat, g.style);
     cat_set_coat(g.cat, g.coat);
     for (int part = 0; part < CAT_PART_COUNT; ++part) cat_set_color(g.cat, part, g.colors[part]);
@@ -475,10 +475,10 @@ void HandleCommand(UINT command) {
         ApplyCatSettings();
         WriteSetting(L"Style", static_cast<DWORD>(g.style));
         Render();
-    } else if (command == kCmdBubbles) {
-        g.bubbles = !g.bubbles;
+    } else if (command >= kCmdBubbleBase && command <= kCmdBubbleBase + CAT_BUBBLES_FLOAT) {
+        g.bubbleMode = static_cast<int>(command - kCmdBubbleBase);
         ApplyCatSettings();
-        WriteSetting(L"Bubbles", g.bubbles ? 1 : 0);
+        WriteSetting(L"BubbleMode", static_cast<DWORD>(g.bubbleMode));
     } else if (command == kCmdCorner) {
         MoveToCorner();
     } else if (command == kCmdQuit) {
@@ -516,6 +516,14 @@ void ShowMenu() {
     static const wchar_t *const outlinesRu[] = {L"Обычный", L"Тонкий", L"Толстый", L"В цвет", L"Наклейка",
                                                 L"Без контура"};
     static_assert(sizeof(outlinesEn) / sizeof(outlinesEn[0]) == CAT_OUTLINE_COUNT, "a name for every outline");
+    static const wchar_t *const bubblesEn[] = {L"Off", L"Clouds", L"Flying letters"};
+    static const wchar_t *const bubblesRu[] = {L"Выкл", L"Облачка", L"Взлетающие буквы"};
+    static_assert(sizeof(bubblesEn) / sizeof(bubblesEn[0]) == CAT_BUBBLES_FLOAT + 1, "a name for every mode");
+    HMENU bubbleMenu = CreatePopupMenu();
+    for (int i = 0; i <= CAT_BUBBLES_FLOAT; ++i) {
+        AppendMenuW(bubbleMenu, MF_STRING | (i == g.bubbleMode ? MF_CHECKED : MF_UNCHECKED), kCmdBubbleBase + i,
+                    Text(bubblesEn[i], bubblesRu[i]));
+    }
     HMENU outlineMenu = CreatePopupMenu();
     for (int i = 0; i < CAT_OUTLINE_COUNT; ++i) {
         AppendMenuW(outlineMenu, MF_STRING | (i == g.outline ? MF_CHECKED : MF_UNCHECKED), kCmdOutlineBase + i,
@@ -545,8 +553,7 @@ void ShowMenu() {
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(keyboardMenu), Text(L"Keyboard", L"Клавиатура"));
     AppendMenuW(menu, MF_STRING | (g.leftHanded ? MF_CHECKED : MF_UNCHECKED), kCmdLeftHanded,
                 Text(L"Left-handed", L"Левша"));
-    AppendMenuW(menu, MF_STRING | (g.bubbles ? MF_CHECKED : MF_UNCHECKED), kCmdBubbles,
-                Text(L"Key bubbles", L"Облачка с клавишами"));
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(bubbleMenu), Text(L"Key names", L"Названия клавиш"));
     AppendMenuW(menu, MF_STRING | (g.topmost ? MF_CHECKED : MF_UNCHECKED), kCmdTopmost,
                 Text(L"Always on top", L"Поверх всех окон"));
     AppendMenuW(menu, MF_STRING, kCmdCorner, Text(L"Move to corner", L"Вернуть в угол"));
@@ -671,7 +678,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     g.topmost = ReadSetting(L"Topmost", 1) != 0;
     g.leftHanded = ReadSetting(L"LeftHanded", 0) != 0;
     g.fullKeyboard = ReadSetting(L"FullKeyboard", 0) != 0;
-    g.bubbles = ReadSetting(L"Bubbles", 1) != 0;
+    // "BubbleMode" replaced the older on/off "Bubbles" switch.
+    g.bubbleMode = static_cast<int>(ReadSetting(L"BubbleMode", ReadSetting(L"Bubbles", 1) ? CAT_BUBBLES_CLOUDS : CAT_BUBBLES_OFF));
+    if (g.bubbleMode < CAT_BUBBLES_OFF || g.bubbleMode > CAT_BUBBLES_FLOAT) g.bubbleMode = CAT_BUBBLES_CLOUDS;
     // "Style" replaced the older "Cartoon" switch.
     g.style = static_cast<int>(ReadSetting(L"Style", ReadSetting(L"Cartoon", 0) ? CAT_STYLE_CARTOON : CAT_STYLE_PIXEL));
     if (g.style < 0 || g.style >= CAT_STYLE_COUNT) g.style = CAT_STYLE_PIXEL;

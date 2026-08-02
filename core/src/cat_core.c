@@ -183,9 +183,12 @@ static const float HOME_X[2] = {9.25f, 4.25f};
 #define GRIP_DISTANCE 3.0f  /* the mouse moves once the paw is this close to it */
 #define SLEEP_AFTER 30.0    /* seconds without input before the cat dozes off */
 #define PET_AFTERGLOW 0.6   /* seconds the cat keeps smiling after being petted */
-#define MAX_BUBBLES 8
+#define MAX_BUBBLES 16
 #define BUBBLE_LABEL 8      /* longest label + 1 */
 #define BUBBLE_LIFE 1.5     /* seconds a key bubble stays */
+#define FLOAT_LIFE 1.3      /* seconds a flying letter takes to fade away */
+#define FLOAT_RISE 26.0f    /* how high it flies, picture pixels */
+#define FLOAT_SCALE 2       /* flying letters are drawn twice the bubble size */
 #define BUBBLE_FADE 0.4     /* ... the last of which it fades out */
 
 enum { EYES_OPEN, EYES_BLINK, EYES_SLEEP, EYES_HAPPY };
@@ -239,12 +242,14 @@ typedef struct {
 typedef struct {
     char label[BUBBLE_LABEL];
     double born;
+    float x, y; /* the key it came from (top centre, picture pixels) */
 } Bubble;
 
 typedef struct {
     char label[BUBBLE_LABEL];
     int alpha; /* 1..8 */
-    int pop;   /* just appeared */
+    int pop;   /* just appeared (clouds) */
+    int x, y4; /* centre and top of a flying letter; y in quarter pixels */
 } PoseBubble;
 
 /* Everything that affects the picture, in whole pixels / discrete states. */
@@ -265,6 +270,7 @@ typedef struct {
     int zzz;                      /* 0 awake, else number of Z's */
     PoseBubble bubbles[MAX_BUBBLES];
     int bubble_count;
+    int bubble_mode;              /* CAT_BUBBLES_* */
 } Pose;
 
 struct CatState {
@@ -296,7 +302,7 @@ struct CatState {
 
     Bubble bubbles[MAX_BUBBLES];
     int bubble_count;
-    int bubbles_on, pc_labels;
+    int bubble_mode, pc_labels;
     int keyboard_blocked;
     int coat;
     int colors[CAT_PART_COUNT];
@@ -675,14 +681,30 @@ static int text_width(const char *text) {
     return n > 0 ? n * 4 - 1 : 0;
 }
 
-static void draw_text(Image *im, int x, int y, const char *text, uint32_t c) {
-    for (; *text; text++, x += 4) {
+/* Text in the 3x5 font, every font pixel k x k picture pixels. */
+static void draw_text_k(Image *im, int x, int y, const char *text, uint32_t c, int k) {
+    for (; *text; text++, x += 4 * k) {
         const char *rows = glyph(*text);
         int i;
         if (!rows) continue;
         for (i = 0; i < 15 && rows[i]; i++)
-            if (rows[i] == '#') put(im, x + i % 3, y + i / 3, c);
+            if (rows[i] == '#') fill_rect(im, x + i % 3 * k, y + i / 3 * k, x + i % 3 * k + k - 1, y + i / 3 * k + k - 1, c);
     }
+}
+
+static void draw_text(Image *im, int x, int y, const char *text, uint32_t c) { draw_text_k(im, x, y, text, c, 1); }
+
+/* Flying letters: white text with an outline, faded by the pose. */
+static void draw_floaters(Image *canvas, Image *layer, const Pose *p) {
+    int i, mode = outline_mode;
+    outline_mode = CAT_OUTLINE_NORMAL;
+    for (i = 0; i < p->bubble_count; i++) {
+        const PoseBubble *b = &p->bubbles[i];
+        clear(layer);
+        draw_text_k(layer, b->x - text_width(b->label) * FLOAT_SCALE / 2, b->y4 / 4, b->label, C_SHINE, FLOAT_SCALE);
+        composite_alpha(canvas, layer, C_OUT, b->alpha * 255 / 8);
+    }
+    outline_mode = mode;
 }
 
 /* Key bubbles: a row of little clouds above the cat, the newest on the right. */
@@ -1509,25 +1531,59 @@ static int glyph_cell(const char *rows, int cx, int cy) {
     return cx >= 0 && cx < 3 && cy >= 0 && cy < 5 && rows[cy * 3 + cx] == '#';
 }
 
-static void toon_text(Smooth *c, float x, float y, const char *text, uint32_t color) {
-    const float r = 0.48f;
-    for (; *text; text++, x += 4.0f) {
+static void toon_text(Smooth *c, float x, float y, const char *text, uint32_t color, float r, float k) {
+    for (; *text; text++, x += 4.0f * k) {
         const char *rows = glyph(*text);
         int cx, cy;
         if (!rows) continue;
         for (cy = 0; cy < 5; cy++)
             for (cx = 0; cx < 3; cx++) {
-                float px = x + cx + 0.5f, py = y + cy + 0.5f;
+                float px = x + (cx + 0.5f) * k, py = y + (cy + 0.5f) * k;
                 if (!glyph_cell(rows, cx, cy)) continue;
                 sm_capsule(c, px, py, px, py, r, 0.0f, color);
-                if (glyph_cell(rows, cx + 1, cy)) sm_capsule(c, px, py, px + 1, py, r, 0.0f, color);
-                if (glyph_cell(rows, cx, cy + 1)) sm_capsule(c, px, py, px, py + 1, r, 0.0f, color);
+                if (glyph_cell(rows, cx + 1, cy)) sm_capsule(c, px, py, px + k, py, r, 0.0f, color);
+                if (glyph_cell(rows, cx, cy + 1)) sm_capsule(c, px, py, px, py + k, r, 0.0f, color);
                 if (glyph_cell(rows, cx + 1, cy + 1) && !glyph_cell(rows, cx + 1, cy) && !glyph_cell(rows, cx, cy + 1))
-                    sm_capsule(c, px, py, px + 1, py + 1, r, 0.0f, color);
+                    sm_capsule(c, px, py, px + k, py + k, r, 0.0f, color);
                 if (glyph_cell(rows, cx - 1, cy + 1) && !glyph_cell(rows, cx - 1, cy) && !glyph_cell(rows, cx, cy + 1))
-                    sm_capsule(c, px, py, px - 1, py + 1, r, 0.0f, color);
+                    sm_capsule(c, px, py, px - k, py + k, r, 0.0f, color);
             }
     }
+}
+
+/* Put a layer on the picture with an opacity, within a box of picture pixels. */
+static void put_layer(Smooth *c, const uint8_t *layer, float x0, float y0, float x1, float y1, int alpha) {
+    int bx0 = (int)(x0 * c->s), by0 = (int)(y0 * c->s), bx1 = (int)(x1 * c->s) + 1, by1 = (int)(y1 * c->s) + 1, x, y;
+    if (bx0 < 0) bx0 = 0;
+    if (by0 < 0) by0 = 0;
+    if (bx1 > c->w) bx1 = c->w;
+    if (by1 > c->h) by1 = c->h;
+    for (y = by0; y < by1; y++)
+        for (x = bx0; x < bx1; x++) {
+            const uint8_t *q = layer + ((size_t)y * c->w + x) * 4;
+            if (q[3]) blend(c->px + ((size_t)y * c->w + x) * 4, q[0], q[1], q[2], q[3] * alpha / 255);
+        }
+}
+
+/* Flying letters: round white strokes with an outline, faded by the pose. */
+static void toon_floaters(Smooth *c, const Pose *p) {
+    size_t bytes = (size_t)c->w * c->h * 4;
+    uint8_t *layer = (uint8_t *)malloc(bytes);
+    int i;
+    if (!layer) return;
+    for (i = 0; i < p->bubble_count; i++) {
+        const PoseBubble *b = &p->bubbles[i];
+        const float k = (float)FLOAT_SCALE;
+        float tw = (float)text_width(b->label) * k, x = b->x - tw * 0.5f, y = b->y4 / 4.0f;
+        Smooth L = *c;
+        memset(layer, 0, bytes);
+        L.px = layer;
+        L.alpha = 1.0f;
+        toon_text(&L, x, y, b->label, INK, 0.48f * k + c->ow, k);
+        toon_text(&L, x, y, b->label, C_SHINE, 0.48f * k, k);
+        put_layer(c, layer, x - 3.0f, y - 3.0f, x + tw + 3.0f, y + 5.0f * k + 3.0f, b->alpha * 255 / 8);
+    }
+    free(layer);
 }
 
 static void toon_bubbles(Smooth *c, const Pose *p, int right) {
@@ -1547,7 +1603,7 @@ static void toon_bubbles(Smooth *c, const Pose *p, int right) {
         L.alpha = 1.0f;
         sm_rrect(&L, x0 + 0.1f, y0 + 0.1f, x1 + 0.9f, y1 + 0.9f, 1.6f, OUTLINE_W, INK);
         sm_rrect(&L, x0 + 0.1f, y0 + 0.1f, x1 + 0.9f, y1 + 0.9f, 1.6f, 0.0f, C_WHITE);
-        toon_text(&L, x0 + 2.0f, y0 + 2.0f, b->label, INK);
+        toon_text(&L, x0 + 2.0f, y0 + 2.0f, b->label, INK, 0.48f, 1.0f);
         /* put the bubble on the picture with its fade */
         bx0 = (int)((x0 - 1) * c->s); by0 = (int)((y0 - 1) * c->s);
         bx1 = (int)((x1 + 2) * c->s); by1 = (int)((y1 + 2) * c->s);
@@ -1602,7 +1658,8 @@ static void render_cartoon(const Pose *p, Smooth *c) {
     if (p->bubble_count) {
         int right = CAT_CENTER_X + L.cat_ox + 26;
         sm_origin(c, 0.0f, 0.0f);
-        toon_bubbles(c, p, right > W - 3 ? W - 3 : right);
+        if (p->bubble_mode == CAT_BUBBLES_FLOAT) toon_floaters(c, p);
+        else toon_bubbles(c, p, right > W - 3 ? W - 3 : right);
     }
     if (outline_mode == CAT_OUTLINE_STICKER) sticker_border(c, 1.1f * c->s);
 }
@@ -1717,12 +1774,24 @@ static void make_pose(const CatState *c, Pose *p) {
         if (c->buttons[i] || c->button_glow[i] > 0.0f) p->buttons |= 1 << i;
     if (c->wheel_timer > 0.0f) p->wheel = 1 + ((int)c->wheel_travel & 1);
     p->eyes = asleep ? EYES_SLEEP : (c->time < c->blink_until ? EYES_BLINK : EYES_OPEN);
+    p->bubble_mode = c->bubble_mode;
     for (i = 0; i < c->bubble_count; i++) {
-        double age = c->time - c->bubbles[i].born, left = BUBBLE_LIFE - age;
+        const Bubble *src = &c->bubbles[i];
+        double age = c->time - src->born;
         PoseBubble *b = &p->bubbles[p->bubble_count++];
-        memcpy(b->label, c->bubbles[i].label, BUBBLE_LABEL);
-        b->alpha = left >= BUBBLE_FADE ? 8 : 1 + (int)(left / BUBBLE_FADE * 7.0);
-        b->pop = age < 0.06;
+        memcpy(b->label, src->label, BUBBLE_LABEL);
+        if (c->bubble_mode == CAT_BUBBLES_FLOAT) {
+            /* flies up from its key, slowing down, sways a little and melts away */
+            float t = (float)(age / FLOAT_LIFE), rise = FLOAT_RISE * (1.0f - (1.0f - t) * (1.0f - t));
+            float sway = sinf((float)age * 5.0f + (float)src->born * 3.1f) * 1.2f * t;
+            b->x = (int)floorf(src->x + sway + 0.5f);
+            b->y4 = (int)floorf((src->y - 5.0f - rise) * 4.0f + 0.5f);
+            b->alpha = t < 0.3f ? 8 : 1 + (int)((1.0f - t) / 0.7f * 7.0f);
+        } else {
+            double left = BUBBLE_LIFE - age;
+            b->alpha = left >= BUBBLE_FADE ? 8 : 1 + (int)(left / BUBBLE_FADE * 7.0);
+            b->pop = age < 0.06;
+        }
     }
     if (petted(c)) {
         p->eyes = EYES_HAPPY;
@@ -1769,14 +1838,17 @@ static void render_pose(const Pose *p, Image *canvas) {
     if (p->bubble_count) {
         int right = CAT_CENTER_X + L.cat_ox + 26;
         origin(canvas, &layer, 0, 0);
-        draw_bubbles(canvas, &layer, p, right > W - 3 ? W - 3 : right);
+        if (p->bubble_mode == CAT_BUBBLES_FLOAT) draw_floaters(canvas, &layer, p);
+        else draw_bubbles(canvas, &layer, p, right > W - 3 ? W - 3 : right);
     }
     if (outline_mode == CAT_OUTLINE_STICKER) sticker_pixels(canvas);
 }
 
 static void spawn_bubble(CatState *c, int row, float x, const char *label) {
     Bubble *b;
-    if (!c->bubbles_on) return;
+    Layout L = layout_of(c);
+    Rect key = key_rect(&L, layout_key(&L, find_key(L.full, row, x)));
+    if (c->bubble_mode == CAT_BUBBLES_OFF) return;
     if (!label) {
         const Key *k = &full_keys[find_key(1, row, x)];
         label = c->pc_labels && k->pc_label ? k->pc_label : k->label;
@@ -1790,6 +1862,8 @@ static void spawn_bubble(CatState *c, int row, float x, const char *label) {
     memset(b->label, 0, BUBBLE_LABEL);
     strncpy(b->label, label, BUBBLE_LABEL - 1);
     b->born = c->time;
+    b->x = (key.x0 + key.x1 + 1) * 0.5f;
+    b->y = (float)(key.y0 + TOP);
 }
 
 /* ---------------------------------------------------------------- public API */
@@ -1806,7 +1880,7 @@ CatState *cat_create(uint32_t seed) {
         c->paws[i].last_up = -100.0;
     }
     c->mouse_until = -100.0;
-    c->bubbles_on = 1;
+    c->bubble_mode = CAT_BUBBLES_CLOUDS;
     c->cursor_x = c->cursor_y = 0.5f;
     c->next_blink = 2.0 + frand(c) * 3.0;
     snap_to_layout(c);
@@ -1872,8 +1946,8 @@ void cat_face_position(const CatState *c, float *x, float *y) {
 }
 
 void cat_set_bubbles(CatState *c, int on) {
-    c->bubbles_on = on != 0;
-    if (!c->bubbles_on) c->bubble_count = 0;
+    c->bubble_mode = on >= CAT_BUBBLES_OFF && on <= CAT_BUBBLES_FLOAT ? on : CAT_BUBBLES_CLOUDS;
+    c->bubble_count = 0;
 }
 
 void cat_set_pc_labels(CatState *c, int on) { c->pc_labels = on != 0; }
@@ -2003,7 +2077,8 @@ int cat_tick(CatState *c, double dt) {
     }
     c->glow_count = n;
     for (i = 0, n = 0; i < c->bubble_count; i++)
-        if (c->time - c->bubbles[i].born < BUBBLE_LIFE) c->bubbles[n++] = c->bubbles[i];
+        if (c->time - c->bubbles[i].born < (c->bubble_mode == CAT_BUBBLES_FLOAT ? FLOAT_LIFE : BUBBLE_LIFE))
+            c->bubbles[n++] = c->bubbles[i];
     c->bubble_count = n;
     for (i = 0; i < 3; i++)
         if (c->button_glow[i] > 0.0f) c->button_glow[i] -= (float)dt;
