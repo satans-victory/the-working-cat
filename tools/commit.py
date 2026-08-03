@@ -92,6 +92,20 @@ def next_commit_day(offline: bool) -> dt.date:
     return day
 
 
+def remove_appledouble_files() -> None:
+    """macOS writes "._name" metadata files on exFAT/FAT drives, also inside .git,
+    and git then complains about them (e.g. "non-monotonic index ._pack-*.idx").
+    Git itself never creates names starting with "._", so they are safe to delete."""
+    git_dir = git("rev-parse", "--git-dir")
+    for folder, _, files in os.walk(git_dir):
+        for name in files:
+            if name.startswith("._"):
+                try:
+                    os.remove(os.path.join(folder, name))
+                except OSError:
+                    pass
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], allow_abbrev=False)
     parser.add_argument("--dry-run", action="store_true", help="print the date and exit")
@@ -109,6 +123,7 @@ def main() -> None:
     if options.dry_run:
         return
 
+    remove_appledouble_files()
     env = dict(os.environ, GIT_AUTHOR_DATE=stamp, GIT_COMMITTER_DATE=stamp)
     sys.exit(subprocess.run(["git", "commit", *commit_args], env=env).returncode)
 
