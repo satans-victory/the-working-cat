@@ -15,8 +15,8 @@ extern "C" {
 #endif
 
 /* Size of the rendered picture in "cat pixels". Apps scale it up (nearest). */
-#define CAT_WIDTH 88
-#define CAT_HEIGHT 76
+#define CAT_WIDTH 92
+#define CAT_HEIGHT 78
 
 /* Size of the square head-only picture used for app icons. */
 #define CAT_ICON_SIZE 32

@@ -150,6 +150,8 @@ static uint32_t whisker_color(void) {
    right behind its keyboard. Its right shoulder is on the viewer's left. */
 #define CAT_CENTER_X 40
 #define TOP 16 /* free rows above the scene for the key bubbles */
+#define SCENE_W 88 /* the scene's own width; the picture is a little wider ... */
+#define SX 2       /* ... so sticker borders fit on both sides (and SX rows at the bottom) */
 #define CAT_RIGHT_SHOULDER_X 29.5f
 #define CAT_LEFT_SHOULDER_X 50.5f
 #define SHOULDER_Y 30.5f
@@ -628,13 +630,13 @@ static void draw_head(Image *dst, Image *layer, int eyes, int look_x, int look_y
 
 static void draw_desk(Image *dst, Image *layer) {
     clear(layer);
-    fill_rect(layer, 1, 34, W - 2, 50, C_DESK);
-    fill_rect(layer, 1, 51, W - 2, 51, C_DESK_L);
-    fill_rect(layer, 1, 52, W - 2, 58, C_DESK_D);
+    fill_rect(layer, 1, 34, SCENE_W - 2, 50, C_DESK);
+    fill_rect(layer, 1, 51, SCENE_W - 2, 51, C_DESK_L);
+    fill_rect(layer, 1, 52, SCENE_W - 2, 58, C_DESK_D);
     erase(layer, 1, 34);
-    erase(layer, W - 2, 34);
+    erase(layer, SCENE_W - 2, 34);
     erase(layer, 1, 58);
-    erase(layer, W - 2, 58);
+    erase(layer, SCENE_W - 2, 58);
     composite(dst, layer, C_OUT);
     fill_rect(dst, 8, 55, 14, 55, C_GRAIN);
     fill_rect(dst, 29, 54, 33, 54, C_GRAIN);
@@ -852,8 +854,8 @@ static int find_key(int full, int row, float x) {
 
 static void mirror(Rect *r) {
     int x0 = r->x0;
-    r->x0 = W - 1 - r->x1;
-    r->x1 = W - 1 - x0;
+    r->x0 = SCENE_W - 1 - r->x1;
+    r->x1 = SCENE_W - 1 - x0;
 }
 
 static Layout make_layout(int left_handed, int full) {
@@ -881,7 +883,7 @@ static Layout make_layout(int left_handed, int full) {
     if (left_handed) { /* everything mirrored */
         mirror(&L.pad);
         mirror(&L.keyboard);
-        L.cat_ox = (W - 52) - CAT_CENTER_X;
+        L.cat_ox = (SCENE_W - 52) - CAT_CENTER_X;
         L.mouse_paw = PAW_LEFT;
     }
     L.shoulder_x[PAW_RIGHT] = CAT_RIGHT_SHOULDER_X + L.cat_ox;
@@ -1426,7 +1428,7 @@ static void toon_head(Smooth *c, int eyes, int look_x, int look_y, int smile) {
 }
 
 static void toon_desk(Smooth *c) {
-    float x1 = (float)W - 0.6f;
+    float x1 = (float)SCENE_W - 0.6f;
     sm_rrect(c, 0.6f, 33.6f, x1, 59.4f, 1.6f, c->ow, INK);
     sm_rrect(c, 0.6f, 33.6f, x1, 59.4f, 1.6f, 0.0f, C_DESK);
     sm_clip(c, 0.0f, 51.0f, (float)W, 52.0f);
@@ -1630,13 +1632,13 @@ static void render_cartoon(const Pose *p, Smooth *c) {
     c->ow = outline_mode == CAT_OUTLINE_THIN ? 0.3f : outline_mode == CAT_OUTLINE_THICK ? 1.0f : OUTLINE_W;
     sm_noclip(c);
 
-    sm_origin(c, (float)L.cat_ox, (float)TOP);
+    sm_origin(c, (float)(L.cat_ox + SX), (float)TOP);
     part_colors(c, coat->fur, coat->outline);
     toon_tail(c, p->tail);
     toon_body(c);
     toon_head(c, p->eyes, p->look_x, p->look_y, p->smile);
 
-    sm_origin(c, 0.0f, (float)TOP);
+    sm_origin(c, (float)SX, (float)TOP);
     part_colors(c, C_DESK, C_OUT);
     toon_desk(c);
     part_colors(c, C_CASE, C_OUT);
@@ -1650,13 +1652,13 @@ static void render_cartoon(const Pose *p, Smooth *c) {
 
     c->neon = 0x9FF3FFu;
     if (p->zzz) {
-        sm_origin(c, (float)L.cat_ox, (float)TOP);
+        sm_origin(c, (float)(L.cat_ox + SX), (float)TOP);
         toon_z(c, 60.5f, 12.5f, 3.0f);
         if (p->zzz >= 2) toon_z(c, 64.5f, 6.5f, 3.0f);
         if (p->zzz >= 3) toon_z(c, 68.5f, 0.5f, 4.0f);
     }
     if (p->bubble_count) {
-        int right = CAT_CENTER_X + L.cat_ox + 26;
+        int right = CAT_CENTER_X + L.cat_ox + SX + 26;
         sm_origin(c, 0.0f, 0.0f);
         if (p->bubble_mode == CAT_BUBBLES_FLOAT) toon_floaters(c, p);
         else toon_bubbles(c, p, right > W - 3 ? W - 3 : right);
@@ -1814,12 +1816,12 @@ static void render_pose(const Pose *p, Image *canvas) {
     use_colors(p);
     clear(canvas);
 
-    origin(canvas, &layer, L.cat_ox, TOP);
+    origin(canvas, &layer, L.cat_ox + SX, TOP);
     draw_tail(canvas, &layer, p->tail);
     draw_body(canvas, &layer);
     draw_head(canvas, &layer, p->eyes, p->look_x, p->look_y, p->smile, 1);
 
-    origin(canvas, &layer, 0, TOP);
+    origin(canvas, &layer, SX, TOP);
     draw_desk(canvas, &layer);
     draw_keyboard(canvas, &layer, &L, p->keys);
     draw_mouse(canvas, &layer, &L, p);
@@ -1827,7 +1829,7 @@ static void render_pose(const Pose *p, Image *canvas) {
     if (p->blocked) draw_lock(canvas, &layer, (L.keyboard.x0 + L.keyboard.x1) / 2 - 3, DEVICE_Y1 - 6);
 
     if (p->zzz) {
-        origin(canvas, &layer, L.cat_ox, TOP);
+        origin(canvas, &layer, L.cat_ox + SX, TOP);
         clear(&layer);
         draw_z(&layer, 60, 12, 4);
         if (p->zzz >= 2) draw_z(&layer, 64, 6, 4);
@@ -1836,7 +1838,7 @@ static void render_pose(const Pose *p, Image *canvas) {
     }
 
     if (p->bubble_count) {
-        int right = CAT_CENTER_X + L.cat_ox + 26;
+        int right = CAT_CENTER_X + L.cat_ox + SX + 26;
         origin(canvas, &layer, 0, 0);
         if (p->bubble_mode == CAT_BUBBLES_FLOAT) draw_floaters(canvas, &layer, p);
         else draw_bubbles(canvas, &layer, p, right > W - 3 ? W - 3 : right);
@@ -1862,7 +1864,7 @@ static void spawn_bubble(CatState *c, int row, float x, const char *label) {
     memset(b->label, 0, BUBBLE_LABEL);
     strncpy(b->label, label, BUBBLE_LABEL - 1);
     b->born = c->time;
-    b->x = (key.x0 + key.x1 + 1) * 0.5f;
+    b->x = (key.x0 + key.x1 + 1) * 0.5f + SX;
     b->y = (float)(key.y0 + TOP);
 }
 
@@ -1915,7 +1917,7 @@ static int in_triangle(float x, float y, float ax, float ay, float bx, float by,
 
 int cat_head_hit(const CatState *c, float x, float y) {
     Layout L = layout_of(c);
-    x -= (float)L.cat_ox; /* to cat coordinates */
+    x -= (float)(L.cat_ox + SX); /* to cat coordinates */
     y -= (float)TOP;
     if (in_triangle(x, y, 25.0f, 13.0f, 28.0f, 1.5f, 37.0f, 8.0f)) return 1;
     if (in_triangle(x, y, 55.0f, 13.0f, 52.0f, 1.5f, 43.0f, 8.0f)) return 1;
@@ -1941,7 +1943,7 @@ void cat_pet(CatState *c, int on) {
 
 void cat_face_position(const CatState *c, float *x, float *y) {
     Layout L = layout_of(c);
-    *x = (float)(CAT_CENTER_X + L.cat_ox);
+    *x = (float)(CAT_CENTER_X + L.cat_ox + SX);
     *y = FACE_Y + TOP;
 }
 
