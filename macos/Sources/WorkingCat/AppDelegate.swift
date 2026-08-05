@@ -34,6 +34,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { defaults.set(newValue, forKey: "leftHanded") }
     }
 
+    private var letterSize: Int {
+        get {
+            let value = defaults.integer(forKey: "letterSize")
+            return (1...3).contains(value) ? value : 2
+        }
+        set { defaults.set(newValue, forKey: "letterSize") }
+    }
+
     private var bubbleMode: Int {
         get {
             if defaults.object(forKey: "bubbleMode") == nil { // settings from versions with an on/off switch
@@ -200,6 +208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cat_set_left_handed(cat, leftHanded ? 1 : 0)
         cat_set_keyboard(cat, Int32(fullKeyboard ? CAT_KEYBOARD_FULL : CAT_KEYBOARD_SIMPLE))
         cat_set_bubbles(cat, Int32(bubbleMode))
+        cat_set_letter_size(cat, Int32(letterSize))
         cat_set_style(cat, Int32(style))
         cat_set_coat(cat, Int32(coat))
         cat_set_outline(cat, Int32(defaults.integer(forKey: "outline")))
@@ -325,6 +334,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.state = index == bubbleMode ? .on : .off
             bubblesMenu.addItem(item)
         }
+        bubblesMenu.addItem(.separator())
+        for (index, title) in Strings.letterSizes.enumerated() {
+            let item = NSMenuItem(title: title, action: #selector(chooseLetterSize(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index + 1
+            item.state = index + 1 == letterSize ? .on : .off
+            bubblesMenu.addItem(item)
+        }
         let bubblesItem = NSMenuItem(title: Strings.bubbles, action: nil, keyEquivalent: "")
         bubblesItem.submenu = bubblesMenu
         menu.addItem(bubblesItem)
@@ -375,6 +392,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func chooseKeyboard(_ sender: NSMenuItem) {
         fullKeyboard = sender.tag == 1
+        applyCatSettings()
+    }
+
+    @objc private func chooseLetterSize(_ sender: NSMenuItem) {
+        letterSize = sender.tag
         applyCatSettings()
     }
 

@@ -149,7 +149,7 @@ static uint32_t whisker_color(void) {
 /* The cat is drawn around x = 40 ("cat coordinates") and shifted so that it sits
    right behind its keyboard. Its right shoulder is on the viewer's left. */
 #define CAT_CENTER_X 40
-#define TOP 16 /* free rows above the scene for the key bubbles */
+#define TOP 24 /* free rows above the scene for the key bubbles */
 #define SCENE_W 88 /* the scene's own width; the picture is a little wider ... */
 #define SX 2       /* ... so sticker borders fit on both sides (and SX rows at the bottom) */
 #define CAT_RIGHT_SHOULDER_X 29.5f
@@ -190,7 +190,6 @@ static const float HOME_X[2] = {9.25f, 4.25f};
 #define BUBBLE_LIFE 1.5     /* seconds a key bubble stays */
 #define FLOAT_LIFE 1.3      /* seconds a flying letter takes to fade away */
 #define FLOAT_RISE 26.0f    /* how high it flies, picture pixels */
-#define FLOAT_SCALE 2       /* flying letters are drawn twice the bubble size */
 #define BUBBLE_FADE 0.4     /* ... the last of which it fades out */
 
 enum { EYES_OPEN, EYES_BLINK, EYES_SLEEP, EYES_HAPPY };
@@ -273,6 +272,7 @@ typedef struct {
     PoseBubble bubbles[MAX_BUBBLES];
     int bubble_count;
     int bubble_mode;              /* CAT_BUBBLES_* */
+    int letters;                  /* letter size: font pixels per picture pixel, 1..3 */
 } Pose;
 
 struct CatState {
@@ -305,6 +305,7 @@ struct CatState {
     Bubble bubbles[MAX_BUBBLES];
     int bubble_count;
     int bubble_mode, pc_labels;
+    int letters;
     int keyboard_blocked;
     int coat;
     int colors[CAT_PART_COUNT];
@@ -694,7 +695,6 @@ static void draw_text_k(Image *im, int x, int y, const char *text, uint32_t c, i
     }
 }
 
-static void draw_text(Image *im, int x, int y, const char *text, uint32_t c) { draw_text_k(im, x, y, text, c, 1); }
 
 /* Flying letters: white text with an outline, faded by the pose. */
 static void draw_floaters(Image *canvas, Image *layer, const Pose *p) {
@@ -703,19 +703,28 @@ static void draw_floaters(Image *canvas, Image *layer, const Pose *p) {
     for (i = 0; i < p->bubble_count; i++) {
         const PoseBubble *b = &p->bubbles[i];
         clear(layer);
-        draw_text_k(layer, b->x - text_width(b->label) * FLOAT_SCALE / 2, b->y4 / 4, b->label, C_SHINE, FLOAT_SCALE);
+        draw_text_k(layer, b->x - text_width(b->label) * p->letters / 2, b->y4 / 4, b->label, C_SHINE, p->letters);
         composite_alpha(canvas, layer, C_OUT, b->alpha * 255 / 8);
     }
     outline_mode = mode;
 }
 
 /* Key bubbles: a row of little clouds above the cat, the newest on the right. */
+/* Cloud geometry for a label at letter size k: padding, and the box (inclusive). */
+static void cloud_box(const char *label, int k, int right, int pop, int *pad, int *x0, int *y0, int *x1, int *y1) {
+    *pad = 1 + k;
+    *x1 = right;
+    *x0 = right - text_width(label) * k - 2 * *pad + 1;
+    *y1 = TOP - 3 + pop;
+    *y0 = *y1 - 5 * k - 2 * *pad + 1;
+}
+
 static void draw_bubbles(Image *canvas, Image *layer, const Pose *p, int right) {
-    int i;
+    int i, k = p->letters;
     for (i = p->bubble_count - 1; i >= 0; i--) {
         const PoseBubble *b = &p->bubbles[i];
-        int x1 = right, x0 = right - text_width(b->label) - 3;
-        int y0 = 3 + b->pop, y1 = y0 + 8;
+        int pad, x0, y0, x1, y1;
+        cloud_box(b->label, k, right, b->pop, &pad, &x0, &y0, &x1, &y1);
         if (x0 < 1) break;
         clear(layer);
         fill_rect(layer, x0, y0, x1, y1, C_WHITE);
@@ -723,7 +732,7 @@ static void draw_bubbles(Image *canvas, Image *layer, const Pose *p, int right) 
         erase(layer, x1, y0);
         erase(layer, x0, y1);
         erase(layer, x1, y1);
-        draw_text(layer, x0 + 2, y0 + 2, b->label, C_OUT);
+        draw_text_k(layer, x0 + pad, y0 + pad, b->label, C_OUT, k);
         {
             int mode = outline_mode; /* bubbles always keep a plain outline */
             outline_mode = CAT_OUTLINE_NORMAL;
@@ -1575,7 +1584,7 @@ static void toon_floaters(Smooth *c, const Pose *p) {
     if (!layer) return;
     for (i = 0; i < p->bubble_count; i++) {
         const PoseBubble *b = &p->bubbles[i];
-        const float k = (float)FLOAT_SCALE;
+        const float k = (float)p->letters;
         float tw = (float)text_width(b->label) * k, x = b->x - tw * 0.5f, y = b->y4 / 4.0f;
         Smooth L = *c;
         memset(layer, 0, bytes);
@@ -1595,17 +1604,18 @@ static void toon_bubbles(Smooth *c, const Pose *p, int right) {
     if (!layer) return;
     for (i = p->bubble_count - 1; i >= 0; i--) {
         const PoseBubble *b = &p->bubbles[i];
-        int x1 = right, x0 = right - text_width(b->label) - 3;
-        int y0 = 3 + b->pop, y1 = y0 + 8;
+        const float k = (float)p->letters;
+        int pad, x0, y0, x1, y1;
         Smooth L = *c;
         int bx0, by0, bx1, by1, x, y;
+        cloud_box(b->label, p->letters, right, b->pop, &pad, &x0, &y0, &x1, &y1);
         if (x0 < 1) break;
         memset(layer, 0, bytes);
         L.px = layer;
         L.alpha = 1.0f;
-        sm_rrect(&L, x0 + 0.1f, y0 + 0.1f, x1 + 0.9f, y1 + 0.9f, 1.6f, OUTLINE_W, INK);
-        sm_rrect(&L, x0 + 0.1f, y0 + 0.1f, x1 + 0.9f, y1 + 0.9f, 1.6f, 0.0f, C_WHITE);
-        toon_text(&L, x0 + 2.0f, y0 + 2.0f, b->label, INK, 0.48f, 1.0f);
+        sm_rrect(&L, x0 + 0.1f, y0 + 0.1f, x1 + 0.9f, y1 + 0.9f, 1.2f + 0.4f * k, OUTLINE_W, INK);
+        sm_rrect(&L, x0 + 0.1f, y0 + 0.1f, x1 + 0.9f, y1 + 0.9f, 1.2f + 0.4f * k, 0.0f, C_WHITE);
+        toon_text(&L, (float)(x0 + pad), (float)(y0 + pad), b->label, INK, 0.48f * k, k);
         /* put the bubble on the picture with its fade */
         bx0 = (int)((x0 - 1) * c->s); by0 = (int)((y0 - 1) * c->s);
         bx1 = (int)((x1 + 2) * c->s); by1 = (int)((y1 + 2) * c->s);
@@ -1777,6 +1787,7 @@ static void make_pose(const CatState *c, Pose *p) {
     if (c->wheel_timer > 0.0f) p->wheel = 1 + ((int)c->wheel_travel & 1);
     p->eyes = asleep ? EYES_SLEEP : (c->time < c->blink_until ? EYES_BLINK : EYES_OPEN);
     p->bubble_mode = c->bubble_mode;
+    p->letters = c->letters;
     for (i = 0; i < c->bubble_count; i++) {
         const Bubble *src = &c->bubbles[i];
         double age = c->time - src->born;
@@ -1883,6 +1894,7 @@ CatState *cat_create(uint32_t seed) {
     }
     c->mouse_until = -100.0;
     c->bubble_mode = CAT_BUBBLES_CLOUDS;
+    c->letters = 2;
     c->cursor_x = c->cursor_y = 0.5f;
     c->next_blink = 2.0 + frand(c) * 3.0;
     snap_to_layout(c);
@@ -1953,6 +1965,8 @@ void cat_set_bubbles(CatState *c, int on) {
 }
 
 void cat_set_pc_labels(CatState *c, int on) { c->pc_labels = on != 0; }
+
+void cat_set_letter_size(CatState *c, int size) { c->letters = size < 1 ? 1 : size > 3 ? 3 : size; }
 
 void cat_set_keyboard_blocked(CatState *c, int blocked) { c->keyboard_blocked = blocked != 0; }
 

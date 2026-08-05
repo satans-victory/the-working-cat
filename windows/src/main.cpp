@@ -51,6 +51,7 @@ enum Command : UINT {
     kCmdKeyboardSimple = 204,
     kCmdKeyboardFull = 205,
     kCmdBubbleBase = 220, // + CAT_BUBBLES_*
+    kCmdLetterBase = 230, // + letter size 1..3
     kCmdStyleBase = 210, // + CAT_STYLE_*
     kCmdCoatBase = 300,  // + CAT_COAT_*
     kCmdColorBase = 400,   // + part * 20 + choice
@@ -105,6 +106,7 @@ struct App {
     bool leftHanded = false;
     bool fullKeyboard = false;
     int bubbleMode = CAT_BUBBLES_CLOUDS;
+    int letterSize = 2;
     int style = CAT_STYLE_PIXEL;
     int coat = CAT_COAT_GINGER;
     int colors[CAT_PART_COUNT] = {};
@@ -423,6 +425,7 @@ void ApplyCatSettings() {
     cat_set_left_handed(g.cat, g.leftHanded ? 1 : 0);
     cat_set_keyboard(g.cat, g.fullKeyboard ? CAT_KEYBOARD_FULL : CAT_KEYBOARD_SIMPLE);
     cat_set_bubbles(g.cat, g.bubbleMode);
+    cat_set_letter_size(g.cat, g.letterSize);
     cat_set_style(g.cat, g.style);
     cat_set_coat(g.cat, g.coat);
     for (int part = 0; part < CAT_PART_COUNT; ++part) cat_set_color(g.cat, part, g.colors[part]);
@@ -475,6 +478,10 @@ void HandleCommand(UINT command) {
         ApplyCatSettings();
         WriteSetting(L"Style", static_cast<DWORD>(g.style));
         Render();
+    } else if (command >= kCmdLetterBase + 1 && command <= kCmdLetterBase + 3) {
+        g.letterSize = static_cast<int>(command - kCmdLetterBase);
+        ApplyCatSettings();
+        WriteSetting(L"LetterSize", static_cast<DWORD>(g.letterSize));
     } else if (command >= kCmdBubbleBase && command <= kCmdBubbleBase + CAT_BUBBLES_FLOAT) {
         g.bubbleMode = static_cast<int>(command - kCmdBubbleBase);
         ApplyCatSettings();
@@ -523,6 +530,13 @@ void ShowMenu() {
     for (int i = 0; i <= CAT_BUBBLES_FLOAT; ++i) {
         AppendMenuW(bubbleMenu, MF_STRING | (i == g.bubbleMode ? MF_CHECKED : MF_UNCHECKED), kCmdBubbleBase + i,
                     Text(bubblesEn[i], bubblesRu[i]));
+    }
+    static const wchar_t *const sizesEn[] = {L"Small letters", L"Medium letters", L"Large letters"};
+    static const wchar_t *const sizesRu[] = {L"Мелкие буквы", L"Средние буквы", L"Крупные буквы"};
+    AppendMenuW(bubbleMenu, MF_SEPARATOR, 0, nullptr);
+    for (int i = 1; i <= 3; ++i) {
+        AppendMenuW(bubbleMenu, MF_STRING | (i == g.letterSize ? MF_CHECKED : MF_UNCHECKED), kCmdLetterBase + i,
+                    Text(sizesEn[i - 1], sizesRu[i - 1]));
     }
     HMENU outlineMenu = CreatePopupMenu();
     for (int i = 0; i < CAT_OUTLINE_COUNT; ++i) {
@@ -681,6 +695,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     // "BubbleMode" replaced the older on/off "Bubbles" switch.
     g.bubbleMode = static_cast<int>(ReadSetting(L"BubbleMode", ReadSetting(L"Bubbles", 1) ? CAT_BUBBLES_CLOUDS : CAT_BUBBLES_OFF));
     if (g.bubbleMode < CAT_BUBBLES_OFF || g.bubbleMode > CAT_BUBBLES_FLOAT) g.bubbleMode = CAT_BUBBLES_CLOUDS;
+    g.letterSize = static_cast<int>(ReadSetting(L"LetterSize", 2));
+    if (g.letterSize < 1 || g.letterSize > 3) g.letterSize = 2;
     // "Style" replaced the older "Cartoon" switch.
     g.style = static_cast<int>(ReadSetting(L"Style", ReadSetting(L"Cartoon", 0) ? CAT_STYLE_CARTOON : CAT_STYLE_PIXEL));
     if (g.style < 0 || g.style >= CAT_STYLE_COUNT) g.style = CAT_STYLE_PIXEL;

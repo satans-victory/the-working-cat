@@ -16,7 +16,7 @@ extern "C" {
 
 /* Size of the rendered picture in "cat pixels". Apps scale it up (nearest). */
 #define CAT_WIDTH 92
-#define CAT_HEIGHT 78
+#define CAT_HEIGHT 86
 
 /* Size of the square head-only picture used for app icons. */
 #define CAT_ICON_SIZE 32
@@ -84,6 +84,9 @@ void cat_key_named(CatState *cat, int key_id, int down, float x, int row, const 
 #define CAT_BUBBLES_CLOUDS 1 /* a row of clouds above the cat (default) */
 #define CAT_BUBBLES_FLOAT 2  /* each name flies up from its key and fades away */
 void cat_set_bubbles(CatState *cat, int mode);
+
+/* Size of the letters in clouds and flying letters: 1 small, 2 medium (default), 3 large. */
+void cat_set_letter_size(CatState *cat, int size);
 
 /* Name modifier keys the Windows way (Ctrl, Win, Alt, Backspace) in key bubbles. */
 void cat_set_pc_labels(CatState *cat, int on);
