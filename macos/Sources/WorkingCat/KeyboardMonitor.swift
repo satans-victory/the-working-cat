@@ -129,7 +129,8 @@ final class KeyboardMonitor {
 
     private func send(_ keyCode: Int, down: Bool) {
         let position = KeyLayout.position(for: keyCode)
-        if let label = position.label {
+        // Bubbles show what the key types in the current layout (Russian letters too).
+        if let label = position.label ?? (down ? LayoutCharacters.character(for: keyCode) : nil) {
             label.withCString { cat_key_named(cat, Int32(keyCode), down ? 1 : 0, position.x, position.row, $0) }
         } else {
             cat_key(cat, Int32(keyCode), down ? 1 : 0, position.x, position.row)

@@ -186,7 +186,7 @@ static const float HOME_X[2] = {9.25f, 4.25f};
 #define SLEEP_AFTER 30.0    /* seconds without input before the cat dozes off */
 #define PET_AFTERGLOW 0.6   /* seconds the cat keeps smiling after being petted */
 #define MAX_BUBBLES 16
-#define BUBBLE_LABEL 8      /* longest label + 1 */
+#define BUBBLE_LABEL 24     /* UTF-8 bytes of the longest label + 1 */
 #define BUBBLE_LIFE 1.5     /* seconds a key bubble stays */
 #define FLOAT_LIFE 1.3      /* seconds a flying letter takes to fade away */
 #define FLOAT_RISE 26.0f    /* how high it flies, picture pixels */
@@ -647,51 +647,113 @@ static void draw_desk(Image *dst, Image *layer) {
 
 /* ---------------------------------------------------------------- tiny font */
 
-/* 3x5 glyphs, rows top to bottom. */
-static const struct {
-    char c;
+/* Glyphs five rows tall, rows top to bottom; most are 3 wide, a few Cyrillic
+   letters 4 or 5. Code points: ASCII, U+0001..4 = arrows, Cyrillic capitals. */
+typedef struct {
+    uint32_t cp;
     const char *rows;
-} FONT[] = {
-    {'A', ".#.#.#####.##.#"}, {'B', "##.#.###.#.###."}, {'C', ".###..#..#...##"},
-    {'D', "##.#.##.##.###."}, {'E', "####..##.#..###"}, {'F', "####..##.#..#.."},
-    {'G', ".###..#.##.#.##"}, {'H', "#.##.#####.##.#"}, {'I', "###.#..#..#.###"},
-    {'J', "..#..#..##.#.#."}, {'K', "#.##.###.#.##.#"}, {'L', "#..#..#..#..###"},
-    {'M', "#.########.##.#"}, {'N', "##.#.##.##.##.#"}, {'O', ".#.#.##.##.#.#."},
-    {'P', "##.#.###.#..#.."}, {'Q', ".#.#.##.###..##"}, {'R', "##.#.###.#.##.#"},
-    {'S', ".###...#...###."}, {'T', "###.#..#..#..#."}, {'U', "#.##.##.##.####"},
-    {'V', "#.##.##.##.#.#."}, {'W', "#.##.########.#"}, {'X', "#.##.#.#.#.##.#"},
-    {'Y', "#.##.#.#..#..#."}, {'Z', "###..#.#.#..###"}, {'0', "####.##.##.####"},
-    {'1', ".#.##..#..#.###"}, {'2', "##...#.#.#..###"}, {'3', "##...#.#...###."},
-    {'4', "#.##.####..#..#"}, {'5', "####..##...###."}, {'6', ".###..####.####"},
-    {'7', "###..#.#..#..#."}, {'8', "####.#####.####"}, {'9', "####.####..###."},
-    {'`', "#...#.........."}, {'-', "......###......"}, {'=', "...###...###..."},
-    {'[', "##.#..#..#..##."}, {']', ".##..#..#..#.##"}, {'\\', "#..#...#...#..#"},
-    {';', "....#.....#.#.."}, {'\'', ".#..#.........."}, {',', "..........#.#.."},
-    {'.', ".............#."}, {'/', "..#..#.#.#..#.."}, {'*', "...#.#.#.#.#..."},
-    {'+', "....#.###.#...."}, {'\1', "..#.#####.##..#"}, {'\2', ".#.###.#..#..#."},
-    {'\3', ".#..#..#.###.#."}, {'\4', "#..##.#####.#.."},
+} Glyph;
+
+static const Glyph FONT[] = {
+    {'A', ".#.#.#####.##.#"}, {'B', "##.#.###.#.###."}, {'C', ".###..#..#...##"}, {'D', "##.#.##.##.###."},
+    {'E', "####..##.#..###"}, {'F', "####..##.#..#.."}, {'G', ".###..#.##.#.##"}, {'H', "#.##.#####.##.#"},
+    {'I', "###.#..#..#.###"}, {'J', "..#..#..##.#.#."}, {'K', "#.##.###.#.##.#"}, {'L', "#..#..#..#..###"},
+    {'M', "#.########.##.#"}, {'N', "##.#.##.##.##.#"}, {'O', ".#.#.##.##.#.#."}, {'P', "##.#.###.#..#.."},
+    {'Q', ".#.#.##.###..##"}, {'R', "##.#.###.#.##.#"}, {'S', ".###...#...###."}, {'T', "###.#..#..#..#."},
+    {'U', "#.##.##.##.####"}, {'V', "#.##.##.##.#.#."}, {'W', "#.##.########.#"}, {'X', "#.##.#.#.#.##.#"},
+    {'Y', "#.##.#.#..#..#."}, {'Z', "###..#.#.#..###"}, {'0', "####.##.##.####"}, {'1', ".#.##..#..#.###"},
+    {'2', "##...#.#.#..###"}, {'3', "##...#.#...###."}, {'4', "#.##.####..#..#"}, {'5', "####..##...###."},
+    {'6', ".###..####.####"}, {'7', "###..#.#..#..#."}, {'8', "####.#####.####"}, {'9', "####.####..###."},
+    {'`', "#...#.........."}, {'-', "......###......"}, {'=', "...###...###..."}, {'[', "##.#..#..#..##."},
+    {']', ".##..#..#..#.##"}, {'\\', "#..#...#...#..#"}, {';', "....#.....#.#.."}, {'\'', ".#..#.........."},
+    {',', "..........#.#.."}, {'.', ".............#."}, {'/', "..#..#.#.#..#.."}, {'*', "...#.#.#.#.#..."},
+    {'+', "....#.###.#...."}, {0x1, "..#.#####.##..#"}, {0x2, ".#.###.#..#..#."}, {0x3, ".#..#..#.###.#."},
+    {0x4, "#..##.#####.#.."}, {0x410, ".#.#.#####.##.#"}, {0x411, "####..##.#.###."},
+    {0x412, "##.#.###.#.###."}, {0x413, "####..#..#..#.."}, {0x414, "..#...#.#..#.#.######...#"},
+    {0x415, "####..##.#..###"}, {0x401, "#.######.#..###"}, {0x416, "#.#.#.###...#...###.#.#.#"},
+    {0x417, "##...#.#...###."}, {0x418, "#..##..##.####.##..#"}, {0x419, ".#.#.#...##..###.#.###..#"},
+    {0x41A, "#.##.###.#.##.#"}, {0x41B, ".###.#.#.#.#.#.###.#"}, {0x41C, "#.########.##.#"},
+    {0x41D, "#.##.#####.##.#"}, {0x41E, ".#.#.##.##.#.#."}, {0x41F, "####.##.##.##.#"},
+    {0x420, "##.#.###.#..#.."}, {0x421, ".###..#..#...##"}, {0x422, "###.#..#..#..#."},
+    {0x423, "#.##.#.##..###."}, {0x424, ".###.#.#.##.#.#.###...#.."}, {0x425, "#.##.#.#.#.##.#"},
+    {0x426, "#.#.#.#.#.#.####...#"}, {0x427, "#.##.####..#..#"}, {0x428, "#.#.##.#.##.#.##.#.######"},
+    {0x429, "#.#.##.#.##.#.######....#"}, {0x42A, "##...#...##..#.#.##."},
+    {0x42B, "#...##...###..##.#.###..#"}, {0x42C, "#..#..##.#.###."}, {0x42D, "##...#.##..###."},
+    {0x42E, "#.####.#.####.##.#.##.###"}, {0x42F, ".###.#.###.##.#"},
 };
 
-static const char *glyph(char c) {
+static const char *glyph(uint32_t cp, int *width) {
     size_t i;
     for (i = 0; i < sizeof FONT / sizeof FONT[0]; i++)
-        if (FONT[i].c == c) return FONT[i].rows;
+        if (FONT[i].cp == cp) {
+            *width = (int)strlen(FONT[i].rows) / 5;
+            return FONT[i].rows;
+        }
     return NULL;
 }
 
-static int text_width(const char *text) {
-    int n = (int)strlen(text);
-    return n > 0 ? n * 4 - 1 : 0;
+/* Next code point of a UTF-8 string (0 at the end). */
+static uint32_t utf8_next(const char **text) {
+    const unsigned char *p = (const unsigned char *)*text;
+    if (!p[0]) return 0;
+    if (p[0] < 0x80) {
+        *text += 1;
+        return p[0];
+    }
+    if ((p[0] & 0xE0) == 0xC0 && (p[1] & 0xC0) == 0x80) {
+        *text += 2;
+        return (uint32_t)(p[0] & 0x1F) << 6 | (p[1] & 0x3F);
+    }
+    if ((p[0] & 0xF0) == 0xE0 && (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80) {
+        *text += 3;
+        return (uint32_t)(p[0] & 0x0F) << 12 | (uint32_t)(p[1] & 0x3F) << 6 | (p[2] & 0x3F);
+    }
+    *text += 1;
+    return 0xFFFD;
 }
 
-/* Text in the 3x5 font, every font pixel k x k picture pixels. */
+static int utf8_put(uint32_t cp, char *out) {
+    if (cp < 0x80) {
+        out[0] = (char)cp;
+        return 1;
+    }
+    if (cp < 0x800) {
+        out[0] = (char)(0xC0 | cp >> 6);
+        out[1] = (char)(0x80 | (cp & 0x3F));
+        return 2;
+    }
+    out[0] = (char)(0xE0 | cp >> 12);
+    out[1] = (char)(0x80 | (cp >> 6 & 0x3F));
+    out[2] = (char)(0x80 | (cp & 0x3F));
+    return 3;
+}
+
+static uint32_t to_upper(uint32_t cp) {
+    if (cp >= 'a' && cp <= 'z') return cp - 32;
+    if (cp >= 0x430 && cp <= 0x44F) return cp - 0x20; /* Cyrillic */
+    if (cp == 0x451) return 0x401;                    /* ё */
+    return cp;
+}
+
+/* Width of a text in font pixels. */
+static int text_width(const char *text) {
+    int total = 0, w;
+    uint32_t cp;
+    while ((cp = utf8_next(&text)))
+        if (glyph(cp, &w)) total += w + 1;
+    return total > 0 ? total - 1 : 0;
+}
+
+/* Text in the font, every font pixel k x k picture pixels. */
 static void draw_text_k(Image *im, int x, int y, const char *text, uint32_t c, int k) {
-    for (; *text; text++, x += 4 * k) {
-        const char *rows = glyph(*text);
-        int i;
+    uint32_t cp;
+    while ((cp = utf8_next(&text))) {
+        int w, i;
+        const char *rows = glyph(cp, &w);
         if (!rows) continue;
-        for (i = 0; i < 15 && rows[i]; i++)
-            if (rows[i] == '#') fill_rect(im, x + i % 3 * k, y + i / 3 * k, x + i % 3 * k + k - 1, y + i / 3 * k + k - 1, c);
+        for (i = 0; i < 5 * w; i++)
+            if (rows[i] == '#') fill_rect(im, x + i % w * k, y + i / w * k, x + i % w * k + k - 1, y + i / w * k + k - 1, c);
+        x += (w + 1) * k;
     }
 }
 
@@ -1538,27 +1600,29 @@ static void toon_z(Smooth *c, float x, float y, float n) {
 }
 
 /* The 3x5 font drawn as round strokes: every lit cell joins its lit neighbours. */
-static int glyph_cell(const char *rows, int cx, int cy) {
-    return cx >= 0 && cx < 3 && cy >= 0 && cy < 5 && rows[cy * 3 + cx] == '#';
+static int glyph_cell(const char *rows, int w, int cx, int cy) {
+    return cx >= 0 && cx < w && cy >= 0 && cy < 5 && rows[cy * w + cx] == '#';
 }
 
 static void toon_text(Smooth *c, float x, float y, const char *text, uint32_t color, float r, float k) {
-    for (; *text; text++, x += 4.0f * k) {
-        const char *rows = glyph(*text);
-        int cx, cy;
+    uint32_t cp;
+    while ((cp = utf8_next(&text))) {
+        int w, cx, cy;
+        const char *rows = glyph(cp, &w);
         if (!rows) continue;
         for (cy = 0; cy < 5; cy++)
-            for (cx = 0; cx < 3; cx++) {
+            for (cx = 0; cx < w; cx++) {
                 float px = x + (cx + 0.5f) * k, py = y + (cy + 0.5f) * k;
-                if (!glyph_cell(rows, cx, cy)) continue;
+                if (!glyph_cell(rows, w, cx, cy)) continue;
                 sm_capsule(c, px, py, px, py, r, 0.0f, color);
-                if (glyph_cell(rows, cx + 1, cy)) sm_capsule(c, px, py, px + k, py, r, 0.0f, color);
-                if (glyph_cell(rows, cx, cy + 1)) sm_capsule(c, px, py, px, py + k, r, 0.0f, color);
-                if (glyph_cell(rows, cx + 1, cy + 1) && !glyph_cell(rows, cx + 1, cy) && !glyph_cell(rows, cx, cy + 1))
+                if (glyph_cell(rows, w, cx + 1, cy)) sm_capsule(c, px, py, px + k, py, r, 0.0f, color);
+                if (glyph_cell(rows, w, cx, cy + 1)) sm_capsule(c, px, py, px, py + k, r, 0.0f, color);
+                if (glyph_cell(rows, w, cx + 1, cy + 1) && !glyph_cell(rows, w, cx + 1, cy) && !glyph_cell(rows, w, cx, cy + 1))
                     sm_capsule(c, px, py, px + k, py + k, r, 0.0f, color);
-                if (glyph_cell(rows, cx - 1, cy + 1) && !glyph_cell(rows, cx - 1, cy) && !glyph_cell(rows, cx, cy + 1))
+                if (glyph_cell(rows, w, cx - 1, cy + 1) && !glyph_cell(rows, w, cx - 1, cy) && !glyph_cell(rows, w, cx, cy + 1))
                     sm_capsule(c, px, py, px - k, py + k, r, 0.0f, color);
             }
+        x += (float)(w + 1) * k;
     }
 }
 
@@ -1857,6 +1921,24 @@ static void render_pose(const Pose *p, Image *canvas) {
     if (outline_mode == CAT_OUTLINE_STICKER) sticker_pixels(canvas);
 }
 
+/* Can every character of a label be drawn (after making it upper case)? */
+static int label_ok(const char *label) {
+    uint32_t cp;
+    int w, n = 0;
+    while ((cp = utf8_next(&label))) {
+        if (!glyph(to_upper(cp), &w) || ++n > 7) return 0;
+    }
+    return n > 0;
+}
+
+/* Copy a label in upper case (it fits: at most 7 characters of up to 3 bytes). */
+static void copy_label(const char *label, char *out) {
+    uint32_t cp;
+    int n = 0;
+    memset(out, 0, BUBBLE_LABEL);
+    while ((cp = utf8_next(&label)) && n + 3 < BUBBLE_LABEL) n += utf8_put(to_upper(cp), out + n);
+}
+
 static void spawn_bubble(CatState *c, int row, float x, const char *label) {
     Bubble *b;
     Layout L = layout_of(c);
@@ -1867,13 +1949,17 @@ static void spawn_bubble(CatState *c, int row, float x, const char *label) {
         label = c->pc_labels && k->pc_label ? k->pc_label : k->label;
     }
     if (!label || !*label) return;
+    if (!label_ok(label)) { /* a character the font cannot draw: use the key's own name */
+        const Key *k = &full_keys[find_key(1, row, x)];
+        label = c->pc_labels && k->pc_label ? k->pc_label : k->label;
+        if (!label) return;
+    }
     if (c->bubble_count == MAX_BUBBLES) {
         memmove(c->bubbles, c->bubbles + 1, sizeof(Bubble) * (MAX_BUBBLES - 1));
         c->bubble_count--;
     }
     b = &c->bubbles[c->bubble_count++];
-    memset(b->label, 0, BUBBLE_LABEL);
-    strncpy(b->label, label, BUBBLE_LABEL - 1);
+    copy_label(label, b->label);
     b->born = c->time;
     b->x = (key.x0 + key.x1 + 1) * 0.5f + SX;
     b->y = (float)(key.y0 + TOP);

@@ -28,6 +28,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cwchar>
+#include <string>
 #include <vector>
 
 #include "cat_core.h"
@@ -260,6 +261,21 @@ KeyPosition PositionForScanCode(DWORD sc, bool extended) {
 
 // ------------------------------------------------------------------ hooks
 
+// What the key types in the keyboard layout of the window in front (no modifiers),
+// as UTF-8, so the bubbles show Russian letters with the Russian layout. Empty for
+// spaces, control keys and dead keys.
+std::string LayoutCharacter(const KBDLLHOOKSTRUCT *info) {
+    const HKL layout = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), nullptr));
+    BYTE state[256] = {};
+    wchar_t text[8] = {};
+    // Flag 0x4: do not change the keyboard state (dead keys keep working in the app).
+    const int n = ToUnicodeEx(info->vkCode, info->scanCode, state, text, 8, 0x4, layout);
+    if (n != 1 || text[0] <= 0x20 || (text[0] >= 0x7F && text[0] < 0xA0)) return {};
+    char utf8[8] = {};
+    const int length = WideCharToMultiByte(CP_UTF8, 0, text, 1, utf8, sizeof(utf8), nullptr, nullptr);
+    return length > 0 ? std::string(utf8, static_cast<size_t>(length)) : std::string();
+}
+
 LRESULT CALLBACK KeyboardHook(int code, WPARAM wParam, LPARAM lParam) {
     if (code == HC_ACTION && g.cat) {
         const auto *info = reinterpret_cast<const KBDLLHOOKSTRUCT *>(lParam);
@@ -268,7 +284,8 @@ LRESULT CALLBACK KeyboardHook(int code, WPARAM wParam, LPARAM lParam) {
         const KeyPosition pos = PositionForScanCode(info->scanCode, extended);
         const int id = info->scanCode ? static_cast<int>(info->scanCode | (extended ? 0x100u : 0u))
                                       : static_cast<int>(0x1000u | info->vkCode);
-        cat_key_named(g.cat, id, down ? 1 : 0, pos.x, pos.row, pos.label);
+        const std::string typed = down && !pos.label ? LayoutCharacter(info) : std::string();
+        cat_key_named(g.cat, id, down ? 1 : 0, pos.x, pos.row, pos.label ? pos.label : (typed.empty() ? nullptr : typed.c_str()));
     }
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
