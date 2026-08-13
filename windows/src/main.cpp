@@ -57,6 +57,7 @@ enum Command : UINT {
     kCmdCoatBase = 300,  // + CAT_COAT_*
     kCmdColorBase = 400,   // + part * 20 + choice
     kCmdOutlineBase = 540, // + CAT_OUTLINE_*
+    kCmdFigureBase = 560,  // + CAT_BODY_*
 };
 
 // Colour choices per part, in the core's order (see CAT_PART_* in cat_core.h).
@@ -112,6 +113,7 @@ struct App {
     int coat = CAT_COAT_GINGER;
     int colors[CAT_PART_COUNT] = {};
     int outline = CAT_OUTLINE_NORMAL;
+    int figure = CAT_BODY_CLASSIC;
 
     bool dragging = false;
     bool petting = false;
@@ -447,6 +449,7 @@ void ApplyCatSettings() {
     cat_set_coat(g.cat, g.coat);
     for (int part = 0; part < CAT_PART_COUNT; ++part) cat_set_color(g.cat, part, g.colors[part]);
     cat_set_outline(g.cat, g.outline);
+    cat_set_figure(g.cat, g.figure);
 }
 
 const wchar_t *ColorSettingName(int part) {
@@ -471,6 +474,11 @@ void HandleCommand(UINT command) {
         g.fullKeyboard = command == kCmdKeyboardFull;
         ApplyCatSettings();
         WriteSetting(L"FullKeyboard", g.fullKeyboard ? 1 : 0);
+    } else if (command >= kCmdFigureBase && command < kCmdFigureBase + CAT_BODY_COUNT) {
+        g.figure = static_cast<int>(command - kCmdFigureBase);
+        ApplyCatSettings();
+        WriteSetting(L"Figure", static_cast<DWORD>(g.figure));
+        Render();
     } else if (command >= kCmdOutlineBase && command < kCmdOutlineBase + CAT_OUTLINE_COUNT) {
         g.outline = static_cast<int>(command - kCmdOutlineBase);
         ApplyCatSettings();
@@ -555,6 +563,15 @@ void ShowMenu() {
         AppendMenuW(bubbleMenu, MF_STRING | (i == g.letterSize ? MF_CHECKED : MF_UNCHECKED), kCmdLetterBase + i,
                     Text(sizesEn[i - 1], sizesRu[i - 1]));
     }
+    static const wchar_t *const figuresEn[] = {L"Classic", L"Chubby", L"Kitten", L"Slender", L"Fluffy", L"Sitting"};
+    static const wchar_t *const figuresRu[] = {L"Классический", L"Пухляш", L"Котёнок", L"Изящный", L"Пушистый",
+                                               L"Сидящий"};
+    static_assert(sizeof(figuresEn) / sizeof(figuresEn[0]) == CAT_BODY_COUNT, "a name for every figure");
+    HMENU figureMenu = CreatePopupMenu();
+    for (int i = 0; i < CAT_BODY_COUNT; ++i) {
+        AppendMenuW(figureMenu, MF_STRING | (i == g.figure ? MF_CHECKED : MF_UNCHECKED), kCmdFigureBase + i,
+                    Text(figuresEn[i], figuresRu[i]));
+    }
     HMENU outlineMenu = CreatePopupMenu();
     for (int i = 0; i < CAT_OUTLINE_COUNT; ++i) {
         AppendMenuW(outlineMenu, MF_STRING | (i == g.outline ? MF_CHECKED : MF_UNCHECKED), kCmdOutlineBase + i,
@@ -578,6 +595,7 @@ void ShowMenu() {
     HMENU menu = CreatePopupMenu();
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(sizeMenu), Text(L"Size", L"Размер"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(styleMenu), Text(L"Style", L"Стиль"));
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(figureMenu), Text(L"Figure", L"Фигура"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(outlineMenu), Text(L"Outline", L"Контур"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(coatMenu), Text(L"Coat", L"Окрас"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(colorsMenu), Text(L"Colours", L"Цвета"));
@@ -719,6 +737,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (g.style < 0 || g.style >= CAT_STYLE_COUNT) g.style = CAT_STYLE_PIXEL;
     g.coat = static_cast<int>(ReadSetting(L"Coat", CAT_COAT_GINGER));
     if (g.coat < 0 || g.coat >= CAT_COAT_COUNT) g.coat = CAT_COAT_GINGER;
+    g.figure = static_cast<int>(ReadSetting(L"Figure", CAT_BODY_CLASSIC));
+    if (g.figure < 0 || g.figure >= CAT_BODY_COUNT) g.figure = CAT_BODY_CLASSIC;
     g.outline = static_cast<int>(ReadSetting(L"Outline", CAT_OUTLINE_NORMAL));
     if (g.outline < 0 || g.outline >= CAT_OUTLINE_COUNT) g.outline = CAT_OUTLINE_NORMAL;
     for (int part = 0; part < CAT_PART_COUNT; ++part) {

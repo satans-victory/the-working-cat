@@ -212,6 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cat_set_style(cat, Int32(style))
         cat_set_coat(cat, Int32(coat))
         cat_set_outline(cat, Int32(defaults.integer(forKey: "outline")))
+        cat_set_figure(cat, Int32(defaults.integer(forKey: "figure")))
         for part in 0..<Int(CAT_PART_COUNT) {
             cat_set_color(cat, Int32(part), Int32(defaults.integer(forKey: "color\(part)")))
         }
@@ -264,6 +265,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let styleItem = NSMenuItem(title: Strings.style, action: nil, keyEquivalent: "")
         styleItem.submenu = styleMenu
         menu.addItem(styleItem)
+
+        let figureMenu = NSMenu()
+        let figure = defaults.integer(forKey: "figure")
+        for (index, title) in Strings.figures.enumerated() where index < Int(CAT_BODY_COUNT) {
+            let item = NSMenuItem(title: title, action: #selector(chooseFigure(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index
+            item.state = index == figure ? .on : .off
+            figureMenu.addItem(item)
+        }
+        let figureItem = NSMenuItem(title: Strings.figure, action: nil, keyEquivalent: "")
+        figureItem.submenu = figureMenu
+        menu.addItem(figureItem)
 
         let outlineMenu = NSMenu()
         let outline = defaults.integer(forKey: "outline")
@@ -372,6 +386,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func chooseStyle(_ sender: NSMenuItem) {
         style = sender.tag
+        applyCatSettings()
+    }
+
+    @objc private func chooseFigure(_ sender: NSMenuItem) {
+        defaults.set(sender.tag, forKey: "figure")
         applyCatSettings()
     }
 

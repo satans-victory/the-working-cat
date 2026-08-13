@@ -139,6 +139,16 @@ void cat_set_style(CatState *cat, int style);
 #define CAT_COAT_COUNT 8
 void cat_set_coat(CatState *cat, int coat);
 
+/* The cat's figure. */
+#define CAT_BODY_CLASSIC 0 /* big round head over the desk (default) */
+#define CAT_BODY_CHUBBY 1
+#define CAT_BODY_KITTEN 2
+#define CAT_BODY_SLENDER 3 /* oriental: small head, tall ears */
+#define CAT_BODY_FLUFFY 4  /* fur ruff and ear tufts */
+#define CAT_BODY_SITTING 5 /* a whole cat sitting on the desk behind the keyboard */
+#define CAT_BODY_COUNT 6
+void cat_set_figure(CatState *cat, int figure);
+
 /* How outlines are drawn (in every style). */
 #define CAT_OUTLINE_NORMAL 0
 #define CAT_OUTLINE_THIN 1

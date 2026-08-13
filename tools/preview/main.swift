@@ -234,6 +234,31 @@ func writeOutlines(to dir: URL, scale: Int = 4) throws {
     }
 }
 
+/// Every figure: preview-figures.png (cartoon) and preview-figures-pixel.png.
+func writeFigures(to dir: URL, scale: Int = 4) throws {
+    let w = Int(CAT_WIDTH) * scale, h = Int(CAT_HEIGHT) * scale, gap = 4 * scale
+    let count = Int(CAT_BODY_COUNT), columns = 3, rows = (count + columns - 1) / columns
+    for (style, suffix) in [(Int32(CAT_STYLE_CARTOON), ""), (Int32(CAT_STYLE_PIXEL), "-pixel")] {
+        var sheet = Bitmap(width: w * columns + gap * (columns + 1), height: h * rows + gap * (rows + 1))
+        sheet.fill(0x2E, 0x34, 0x40)
+        for i in 0..<count {
+            let cat = cat_create(7)!
+            cat_set_figure(cat, Int32(i))
+            cat_set_bubbles(cat, 0)
+            if i == 5 { cat_set_coat(cat, Int32(CAT_COAT_BLACK)) }
+            if i == 3 { cat_set_coat(cat, Int32(CAT_COAT_SIAMESE)) }
+            if i == 4 { cat_set_coat(cat, Int32(CAT_COAT_GREY_TABBY)) }
+            cat_mouse_move(cat, 0.5, 0.5)
+            tick(cat, seconds: 0.5)
+            cat_key(cat, 1, 1, 5.25, Int32(CAT_ROW_HOME))
+            tick(cat, seconds: 0.05)
+            sheet.draw(render(cat, style: style, scale: scale), at: gap + (i % columns) * (w + gap), gap + (i / columns) * (h + gap))
+            cat_destroy(cat)
+        }
+        try sheet.writePNG(to: dir.appendingPathComponent("preview-figures\(suffix).png"))
+    }
+}
+
 func writeIcons(to dir: URL) throws {
     var base = Bitmap(width: Int(CAT_ICON_SIZE), height: Int(CAT_ICON_SIZE))
     cat_render_icon(&base.rgba)
@@ -279,6 +304,7 @@ if args[1] == "frames" {
     try writeFrames(to: out)
     try writeCoats(to: out)
     try writeOutlines(to: out)
+    try writeFigures(to: out)
 } else {
     try writeIcons(to: out)
 }
