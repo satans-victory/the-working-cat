@@ -96,33 +96,23 @@ typedef struct {
     int fluffy;                   /* fur ruff on the cheeks, tufts on the ears */
     int cheeks;                   /* round chubby cheeks */
     float zx, zy;                 /* where the Z's of sleep start */
+    float hips_dx, hips_dy;       /* where the haunches are: centre +-dx, body centre + dy */
+    float arm_r, paw_r;           /* thickness of the front legs and size of the paws */
 } BodyType;
 
 static const BodyType BODIES[CAT_BODY_COUNT] = {
     /* classic */
-    {17.0f, 15.0f, 11.6f, {25.0f, 13.0f, 28.0f, 1.5f, 37.0f, 8.0f}, {27.8f, 10.5f, 28.8f, 4.5f, 33.5f, 8.2f},
-     38.0f, 14.0f, 12.0f, {33.5f, 6.5f, 5.5f}, 0.0f, 10.5f, 30.5f,
-     {{50.0f, 35.0f}, {57.0f, 31.0f}, {61.5f, 24.5f}, {61.0f, 18.0f}}, 2.3f, 1.0f, 0, 0, 0, 0, 0, 60.0f, 12.0f},
+    {17.0f, 15.0f, 11.6f, {25.0f, 13.0f, 28.0f, 1.5f, 37.0f, 8.0f}, {27.8f, 10.5f, 28.8f, 4.5f, 33.5f, 8.2f}, 38.0f, 14.0f, 12.0f, {33.5f, 6.5f, 5.5f}, 0.0f, 10.5f, 30.5f, {{50.0f, 35.0f}, {57.0f, 31.0f}, {61.5f, 24.5f}, {61.0f, 18.0f}}, 2.3f, 1.0f, 0, 0, 0, 0, 0, 60.0f, 12.0f, 7.0f, 7.5f, 2.6f, 3.2f},
     /* chubby */
-    {18.0f, 16.5f, 12.0f, {24.5f, 13.5f, 27.5f, 4.5f, 35.5f, 9.5f}, {26.6f, 11.6f, 27.8f, 7.0f, 32.6f, 9.7f},
-     38.5f, 17.5f, 13.0f, {34.0f, 8.0f, 6.0f}, 0.0f, 12.5f, 31.0f,
-     {{52.0f, 36.0f}, {60.0f, 32.0f}, {64.5f, 25.0f}, {63.5f, 18.5f}}, 2.9f, 1.0f, 0, 0, 0, 0, 1, 63.0f, 12.0f},
+    {18.0f, 16.5f, 12.0f, {24.5f, 13.5f, 27.5f, 4.5f, 35.5f, 9.5f}, {26.6f, 11.6f, 27.8f, 7.0f, 32.6f, 9.7f}, 38.5f, 17.5f, 13.0f, {34.0f, 8.0f, 6.0f}, 0.0f, 12.5f, 31.0f, {{52.0f, 36.0f}, {60.0f, 32.0f}, {64.5f, 25.0f}, {63.5f, 18.5f}}, 2.9f, 1.0f, 0, 0, 0, 0, 1, 63.0f, 12.0f, 7.0f, 7.5f, 2.6f, 3.2f},
     /* kitten */
-    {19.0f, 15.5f, 13.0f, {24.0f, 15.0f, 25.5f, 1.0f, 35.5f, 8.5f}, {26.3f, 12.7f, 26.8f, 4.3f, 32.6f, 8.8f},
-     40.5f, 11.0f, 10.0f, {37.0f, 5.0f, 4.5f}, 0.0f, 8.0f, 34.0f,
-     {{47.0f, 39.0f}, {53.0f, 36.0f}, {56.5f, 30.0f}, {55.5f, 24.0f}}, 1.8f, 1.0f, 0, 0, 0, 0, 0, 58.0f, 10.0f},
+    {19.0f, 15.5f, 13.0f, {24.0f, 15.0f, 25.5f, 1.0f, 35.5f, 8.5f}, {26.3f, 12.7f, 26.8f, 4.3f, 32.6f, 8.8f}, 40.5f, 11.0f, 10.0f, {37.0f, 5.0f, 4.5f}, 0.0f, 8.0f, 34.0f, {{47.0f, 39.0f}, {53.0f, 36.0f}, {56.5f, 30.0f}, {55.5f, 24.0f}}, 1.8f, 1.0f, 0, 0, 0, 0, 0, 58.0f, 10.0f, 7.0f, 7.5f, 2.6f, 3.2f},
     /* slender */
-    {16.0f, 12.0f, 10.5f, {28.5f, 11.5f, 29.5f, -3.0f, 37.0f, 6.0f}, {30.0f, 9.2f, 30.4f, 0.6f, 34.8f, 6.3f},
-     38.0f, 10.5f, 13.0f, {33.0f, 4.5f, 5.0f}, 0.0f, 8.0f, 30.0f,
-     {{48.0f, 36.0f}, {55.0f, 33.0f}, {59.5f, 24.0f}, {57.5f, 13.0f}}, 1.9f, 0.84f, 1, 0, 0, 0, 0, 56.0f, 6.0f},
+    {16.0f, 12.0f, 10.5f, {28.5f, 11.5f, 29.5f, -3.0f, 37.0f, 6.0f}, {30.0f, 9.2f, 30.4f, 0.6f, 34.8f, 6.3f}, 38.0f, 10.5f, 13.0f, {33.0f, 4.5f, 5.0f}, 0.0f, 8.0f, 30.0f, {{48.0f, 36.0f}, {55.0f, 33.0f}, {59.5f, 24.0f}, {57.5f, 13.0f}}, 1.9f, 0.84f, 1, 0, 0, 0, 0, 56.0f, 6.0f, 7.0f, 7.5f, 2.6f, 3.2f},
     /* fluffy */
-    {17.0f, 15.5f, 11.6f, {25.0f, 13.0f, 28.0f, 1.5f, 37.0f, 8.0f}, {27.8f, 10.5f, 28.8f, 4.5f, 33.5f, 8.2f},
-     38.0f, 16.0f, 12.5f, {33.5f, 8.0f, 6.0f}, 0.0f, 11.0f, 30.5f,
-     {{50.0f, 35.0f}, {57.0f, 31.0f}, {61.5f, 24.5f}, {61.0f, 18.0f}}, 3.3f, 1.0f, 0, 0, 0, 1, 0, 62.0f, 11.0f},
-    /* sitting: a whole cat sitting on the desk, small head, long body */
-    {10.0f, 9.5f, 8.0f, {32.0f, 7.0f, 33.5f, -0.5f, 38.0f, 3.5f}, {33.2f, 5.9f, 33.9f, 1.9f, 36.6f, 4.1f},
-     29.5f, 10.5f, 12.5f, {22.5f, 5.0f, 5.0f}, 6.5f, 6.5f, 19.5f,
-     {{48.0f, 41.0f}, {55.0f, 39.5f}, {58.5f, 33.0f}, {56.5f, 27.0f}}, 2.2f, 0.6f, 0, 1, 1, 0, 0, 51.0f, -2.0f},
+    {17.0f, 15.5f, 11.6f, {25.0f, 13.0f, 28.0f, 1.5f, 37.0f, 8.0f}, {27.8f, 10.5f, 28.8f, 4.5f, 33.5f, 8.2f}, 38.0f, 16.0f, 12.5f, {33.5f, 8.0f, 6.0f}, 0.0f, 11.0f, 30.5f, {{50.0f, 35.0f}, {57.0f, 31.0f}, {61.5f, 24.5f}, {61.0f, 18.0f}}, 3.3f, 1.0f, 0, 0, 0, 1, 0, 62.0f, 11.0f, 7.0f, 7.5f, 2.6f, 3.2f},
+    /* upright: sits on its bottom like a person, arms forward */
+    {10.0f, 9.5f, 8.0f, {32.0f, 7.0f, 33.5f, -0.5f, 38.0f, 3.5f}, {33.2f, 5.9f, 33.9f, 1.9f, 36.6f, 4.1f}, 30.0f, 8.0f, 12.5f, {23.0f, 3.8f, 4.5f}, 5.2f, 5.5f, 20.0f, {{46.0f, 41.0f}, {53.0f, 40.0f}, {57.0f, 34.0f}, {55.5f, 28.0f}}, 2.0f, 0.6f, 0, 1, 1, 0, 0, 51.0f, -2.0f, 5.5f, 7.5f, 2.1f, 2.7f},
 };
 
 /* The figure being drawn (set by the renderers). */
@@ -597,8 +587,8 @@ static void draw_body(Image *dst, Image *layer) {
     clear(layer);
     fill_ellipse(layer, 40.0f, b->by, b->brx, b->bry, coat->fur);
     if (b->hips > 0.0f) {
-        fill_ellipse(layer, 33.0f, b->by + 7.5f, b->hips, b->hips * 0.85f, coat->fur);
-        fill_ellipse(layer, 47.0f, b->by + 7.5f, b->hips, b->hips * 0.85f, coat->fur);
+        fill_ellipse(layer, 40.0f - b->hips_dx, b->by + b->hips_dy, b->hips, b->hips * 0.85f, coat->fur);
+        fill_ellipse(layer, 40.0f + b->hips_dx, b->by + b->hips_dy, b->hips, b->hips * 0.85f, coat->fur);
     }
     if (coat->patch_a)
         paint_patch(layer, 40.0f + 0.71f * b->brx, b->by - 0.25f * b->bry, 0.43f * b->brx, 0.42f * b->bry, coat->patch_a);
@@ -1183,8 +1173,8 @@ static void draw_mouse(Image *dst, Image *layer, const Layout *L, const Pose *p)
 
 static void draw_arm(Image *dst, Image *layer, float sx, float sy, int px, int py) {
     clear(layer);
-    fill_capsule(layer, sx, sy, px + 0.5f, py + 0.5f, 2.6f, coat->leg);
-    fill_ellipse(layer, px + 0.5f, py + 0.5f, 3.2f, 3.0f, coat->paw);
+    fill_capsule(layer, sx, sy, px + 0.5f, py + 0.5f, body->arm_r, coat->leg);
+    fill_ellipse(layer, px + 0.5f, py + 0.5f, body->paw_r, body->paw_r * 0.94f, coat->paw);
     composite(dst, layer, coat->outline);
     put(dst, px - 1, py + 2, coat->outline);
     put(dst, px + 1, py + 2, coat->outline);
@@ -1565,8 +1555,8 @@ static void toon_body(Smooth *c) {
         uint32_t col = pass ? coat->fur : INK;
         sm_ellipse(c, 40.0f, b->by, b->brx, b->bry, g, col);
         if (b->hips > 0.0f) {
-            sm_ellipse(c, 33.0f, b->by + 7.5f, b->hips, b->hips * 0.85f, g, col);
-            sm_ellipse(c, 47.0f, b->by + 7.5f, b->hips, b->hips * 0.85f, g, col);
+            sm_ellipse(c, 40.0f - b->hips_dx, b->by + b->hips_dy, b->hips, b->hips * 0.85f, g, col);
+            sm_ellipse(c, 40.0f + b->hips_dx, b->by + b->hips_dy, b->hips, b->hips * 0.85f, g, col);
         }
     }
     if (coat->patch_a)
@@ -1776,13 +1766,14 @@ static void toon_mouse(Smooth *c, const Layout *L, const Pose *p) {
 }
 
 static void toon_arm(Smooth *c, float sx, float sy, int px, int py) {
-    float x = px + 0.5f, y = py + 0.5f;
-    sm_capsule(c, sx, sy, x, y, 2.6f, c->ow, INK);
-    sm_ellipse(c, x, y, 3.2f, 3.0f, c->ow, INK);
-    sm_capsule(c, sx, sy, x, y, 2.6f, 0.0f, coat->leg);
-    sm_ellipse(c, x, y, 3.2f, 3.0f, 0.0f, coat->paw);
-    sm_capsule(c, x - 0.95f, y + 1.4f, x - 1.05f, y + 2.6f, 0.18f, 0.0f, coat->paw == coat->leg ? ink_or(coat->whisker) : INK);
-    sm_capsule(c, x + 0.95f, y + 1.4f, x + 1.05f, y + 2.6f, 0.18f, 0.0f, coat->paw == coat->leg ? ink_or(coat->whisker) : INK);
+    const float x = px + 0.5f, y = py + 0.5f, ar = body->arm_r, pr = body->paw_r, k = pr / 3.2f;
+    const uint32_t toes = coat->paw == coat->leg ? ink_or(coat->whisker) : INK;
+    sm_capsule(c, sx, sy, x, y, ar, c->ow, INK);
+    sm_ellipse(c, x, y, pr, pr * 0.94f, c->ow, INK);
+    sm_capsule(c, sx, sy, x, y, ar, 0.0f, coat->leg);
+    sm_ellipse(c, x, y, pr, pr * 0.94f, 0.0f, coat->paw);
+    sm_capsule(c, x - 0.95f * k, y + 1.4f * k, x - 1.05f * k, y + 2.6f * k, 0.18f, 0.0f, toes);
+    sm_capsule(c, x + 0.95f * k, y + 1.4f * k, x + 1.05f * k, y + 2.6f * k, 0.18f, 0.0f, toes);
 }
 
 static void toon_lock(Smooth *c, float x, float y) {
