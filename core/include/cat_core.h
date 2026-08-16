@@ -145,8 +145,9 @@ void cat_set_coat(CatState *cat, int coat);
 #define CAT_BODY_KITTEN 2
 #define CAT_BODY_SLENDER 3 /* oriental: small head, tall ears */
 #define CAT_BODY_FLUFFY 4  /* fur ruff and ear tufts */
-#define CAT_BODY_SITTING 5 /* a whole cat sitting on the desk behind the keyboard */
-#define CAT_BODY_COUNT 6
+#define CAT_BODY_UPRIGHT 5 /* sits upright on the desk like a person, arms forward */
+#define CAT_BODY_SITTING 6 /* sits on its haunches like a cat, front paws on the keys */
+#define CAT_BODY_COUNT 7
 void cat_set_figure(CatState *cat, int figure);
 
 /* How outlines are drawn (in every style). */

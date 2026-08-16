@@ -237,7 +237,7 @@ func writeOutlines(to dir: URL, scale: Int = 4) throws {
 /// Every figure: preview-figures.png (cartoon) and preview-figures-pixel.png.
 func writeFigures(to dir: URL, scale: Int = 4) throws {
     let w = Int(CAT_WIDTH) * scale, h = Int(CAT_HEIGHT) * scale, gap = 4 * scale
-    let count = Int(CAT_BODY_COUNT), columns = 3, rows = (count + columns - 1) / columns
+    let count = Int(CAT_BODY_COUNT), columns = 4, rows = (count + columns - 1) / columns
     for (style, suffix) in [(Int32(CAT_STYLE_CARTOON), ""), (Int32(CAT_STYLE_PIXEL), "-pixel")] {
         var sheet = Bitmap(width: w * columns + gap * (columns + 1), height: h * rows + gap * (rows + 1))
         sheet.fill(0x2E, 0x34, 0x40)
@@ -248,6 +248,7 @@ func writeFigures(to dir: URL, scale: Int = 4) throws {
             if i == 5 { cat_set_coat(cat, Int32(CAT_COAT_BLACK)) }
             if i == 3 { cat_set_coat(cat, Int32(CAT_COAT_SIAMESE)) }
             if i == 4 { cat_set_coat(cat, Int32(CAT_COAT_GREY_TABBY)) }
+            if i == 6 { cat_set_coat(cat, Int32(CAT_COAT_CALICO)) }
             cat_mouse_move(cat, 0.5, 0.5)
             tick(cat, seconds: 0.5)
             cat_key(cat, 1, 1, 5.25, Int32(CAT_ROW_HOME))
