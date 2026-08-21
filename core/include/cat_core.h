@@ -88,6 +88,9 @@ void cat_set_bubbles(CatState *cat, int mode);
 /* Size of the letters in clouds and flying letters: 1 small, 2 medium (default), 3 large. */
 void cat_set_letter_size(CatState *cat, int size);
 
+/* 1: service keys and the space bar show icons (⇧ ⌘ ⌥ ⌃ ⏎ ⌫ ⇥ ␣ ...) instead of names. */
+void cat_set_key_icons(CatState *cat, int on);
+
 /* Name modifier keys the Windows way (Ctrl, Win, Alt, Backspace) in key bubbles. */
 void cat_set_pc_labels(CatState *cat, int on);
 

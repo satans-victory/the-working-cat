@@ -347,6 +347,7 @@ struct CatState {
     int bubble_count;
     int bubble_mode, pc_labels;
     int letters;
+    int key_icons;
     int keyboard_blocked;
     int coat;
     int colors[CAT_PART_COUNT];
@@ -812,6 +813,20 @@ static const Glyph FONT[] = {
     {0x429, "#.#.##.#.##.#.######....#"}, {0x42A, "##...#...##..#.#.##."},
     {0x42B, "#...##...###..##.#.###..#"}, {0x42C, "#..#..##.#.###."}, {0x42D, "##...#.##..###."},
     {0x42E, "#.####.#.####.##.#.##.###"}, {0x42F, ".###.#.###.##.#"},
+    /* key icons */
+    {0x21E7, "..#...#.#.#...#.#.#..###."},
+    {0x21EA, "..#...#.#.#...#.###.#####"},
+    {0x2318, "##.#######.#.#.#######.##"},
+    {0x2325, "##.##..#.....#....#....##"},
+    {0x2303, "..#...#.#.#...#.........."},
+    {0x23CE, "....#....#.#..######.#..."},
+    {0x232B, "..#...#...#####.#.....#.."},
+    {0x2326, "..#.....#.#####...#...#.."},
+    {0x21E5, "..#.#...#######...##..#.#"},
+    {0x238B, "###..##...#.#.....#.....#"},
+    {0x2423, ".....................#.....########"},
+    {0x229E, "##.####.##.....##.####.##"},
+    {0x2261, "#####.....#####.....#####"}
 };
 
 static const char *glyph(uint32_t cp, int *width) {
@@ -2132,6 +2147,26 @@ static void render_pose(const Pose *p, Image *canvas) {
     if (outline_mode == CAT_OUTLINE_STICKER) sticker_pixels(canvas);
 }
 
+/* Icons for service keys, used instead of their names when the user wants. */
+static const struct {
+    const char *name;
+    uint32_t icon;
+} KEY_ICONS[] = {
+    {"SHIFT", 0x21E7}, {"CAPS", 0x21EA}, {"CMD", 0x2318}, {"OPT", 0x2325}, {"ALT", 0x2325},
+    {"CTRL", 0x2303}, {"ENTER", 0x23CE}, {"BKSP", 0x232B}, {"DEL", 0x232B}, {"TAB", 0x21E5},
+    {"ESC", 0x238B}, {"SPACE", 0x2423}, {"WIN", 0x229E}, {"MENU", 0x2261},
+};
+
+/* The icon for a key name (0: none). The platforms name the forward Delete key
+   "DEL" themselves, while "DEL" from the core is the Mac's backspace. */
+static uint32_t key_icon(const char *name, int from_platform) {
+    size_t i;
+    if (from_platform && strcmp(name, "DEL") == 0) return 0x2326;
+    for (i = 0; i < sizeof KEY_ICONS / sizeof KEY_ICONS[0]; i++)
+        if (strcmp(name, KEY_ICONS[i].name) == 0) return KEY_ICONS[i].icon;
+    return 0;
+}
+
 /* Can every character of a label be drawn (after making it upper case)? */
 static int label_ok(const char *label) {
     uint32_t cp;
@@ -2152,6 +2187,8 @@ static void copy_label(const char *label, char *out) {
 
 static void spawn_bubble(CatState *c, int row, float x, const char *label) {
     Bubble *b;
+    char icon[4] = {0};
+    int from_platform = label != NULL;
     Layout L = layout_of(c);
     Rect key = key_rect(&L, layout_key(&L, find_key(L.full, row, x)));
     if (c->bubble_mode == CAT_BUBBLES_OFF) return;
@@ -2164,6 +2201,13 @@ static void spawn_bubble(CatState *c, int row, float x, const char *label) {
         const Key *k = &full_keys[find_key(1, row, x)];
         label = c->pc_labels && k->pc_label ? k->pc_label : k->label;
         if (!label) return;
+    }
+    if (c->key_icons) {
+        uint32_t cp = key_icon(label, from_platform);
+        if (cp) {
+            utf8_put(cp, icon);
+            label = icon;
+        }
     }
     if (c->bubble_count == MAX_BUBBLES) {
         memmove(c->bubbles, c->bubbles + 1, sizeof(Bubble) * (MAX_BUBBLES - 1));
@@ -2266,6 +2310,8 @@ void cat_set_bubbles(CatState *c, int on) {
 }
 
 void cat_set_pc_labels(CatState *c, int on) { c->pc_labels = on != 0; }
+
+void cat_set_key_icons(CatState *c, int on) { c->key_icons = on != 0; }
 
 void cat_set_letter_size(CatState *c, int size) { c->letters = size < 1 ? 1 : size > 3 ? 3 : size; }
 

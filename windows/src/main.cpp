@@ -53,6 +53,7 @@ enum Command : UINT {
     kCmdKeyboardFull = 205,
     kCmdBubbleBase = 220, // + CAT_BUBBLES_*
     kCmdLetterBase = 230, // + letter size 1..3
+    kCmdKeyIcons = 240,
     kCmdStyleBase = 210, // + CAT_STYLE_*
     kCmdCoatBase = 300,  // + CAT_COAT_*
     kCmdColorBase = 400,   // + part * 20 + choice
@@ -109,6 +110,7 @@ struct App {
     bool fullKeyboard = false;
     int bubbleMode = CAT_BUBBLES_CLOUDS;
     int letterSize = 2;
+    bool keyIcons = false;
     int style = CAT_STYLE_PIXEL;
     int coat = CAT_COAT_GINGER;
     int colors[CAT_PART_COUNT] = {};
@@ -445,6 +447,7 @@ void ApplyCatSettings() {
     cat_set_keyboard(g.cat, g.fullKeyboard ? CAT_KEYBOARD_FULL : CAT_KEYBOARD_SIMPLE);
     cat_set_bubbles(g.cat, g.bubbleMode);
     cat_set_letter_size(g.cat, g.letterSize);
+    cat_set_key_icons(g.cat, g.keyIcons ? 1 : 0);
     cat_set_style(g.cat, g.style);
     cat_set_coat(g.cat, g.coat);
     for (int part = 0; part < CAT_PART_COUNT; ++part) cat_set_color(g.cat, part, g.colors[part]);
@@ -503,6 +506,10 @@ void HandleCommand(UINT command) {
         ApplyCatSettings();
         WriteSetting(L"Style", static_cast<DWORD>(g.style));
         Render();
+    } else if (command == kCmdKeyIcons) {
+        g.keyIcons = !g.keyIcons;
+        ApplyCatSettings();
+        WriteSetting(L"KeyIcons", g.keyIcons ? 1 : 0);
     } else if (command >= kCmdLetterBase + 1 && command <= kCmdLetterBase + 3) {
         g.letterSize = static_cast<int>(command - kCmdLetterBase);
         ApplyCatSettings();
@@ -573,6 +580,9 @@ void ShowMenu() {
         AppendMenuW(figureMenu, MF_STRING | (i == g.figure ? MF_CHECKED : MF_UNCHECKED), kCmdFigureBase + i,
                     Text(figuresEn[i], figuresRu[i]));
     }
+    AppendMenuW(bubbleMenu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(bubbleMenu, MF_STRING | (g.keyIcons ? MF_CHECKED : MF_UNCHECKED), kCmdKeyIcons,
+                Text(L"Icons instead of words", L"Значки вместо слов"));
     HMENU outlineMenu = CreatePopupMenu();
     for (int i = 0; i < CAT_OUTLINE_COUNT; ++i) {
         AppendMenuW(outlineMenu, MF_STRING | (i == g.outline ? MF_CHECKED : MF_UNCHECKED), kCmdOutlineBase + i,
@@ -731,6 +741,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     // "BubbleMode" replaced the older on/off "Bubbles" switch.
     g.bubbleMode = static_cast<int>(ReadSetting(L"BubbleMode", ReadSetting(L"Bubbles", 1) ? CAT_BUBBLES_CLOUDS : CAT_BUBBLES_OFF));
     if (g.bubbleMode < CAT_BUBBLES_OFF || g.bubbleMode > CAT_BUBBLES_FLOAT) g.bubbleMode = CAT_BUBBLES_CLOUDS;
+    g.keyIcons = ReadSetting(L"KeyIcons", 0) != 0;
     g.letterSize = static_cast<int>(ReadSetting(L"LetterSize", 2));
     if (g.letterSize < 1 || g.letterSize > 3) g.letterSize = 2;
     // "Style" replaced the older "Cartoon" switch.

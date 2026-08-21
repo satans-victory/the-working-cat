@@ -12,6 +12,7 @@ enum Strings {
     static let bubbles = pick("Key Names", "Названия клавиш")
     /// In the order of CAT_BUBBLES_*.
     static let bubbleModes = [pick("Off", "Выкл"), pick("Clouds", "Облачка"), pick("Flying Letters", "Взлетающие буквы")]
+    static let keyIcons = pick("Icons Instead of Words", "Значки вместо слов")
     /// Letter sizes 1, 2, 3.
     static let letterSizes = [pick("Small Letters", "Мелкие буквы"), pick("Medium Letters", "Средние буквы"),
                               pick("Large Letters", "Крупные буквы")]

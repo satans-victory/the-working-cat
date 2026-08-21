@@ -209,6 +209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cat_set_keyboard(cat, Int32(fullKeyboard ? CAT_KEYBOARD_FULL : CAT_KEYBOARD_SIMPLE))
         cat_set_bubbles(cat, Int32(bubbleMode))
         cat_set_letter_size(cat, Int32(letterSize))
+        cat_set_key_icons(cat, defaults.bool(forKey: "keyIcons") ? 1 : 0)
         cat_set_style(cat, Int32(style))
         cat_set_coat(cat, Int32(coat))
         cat_set_outline(cat, Int32(defaults.integer(forKey: "outline")))
@@ -356,6 +357,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.state = index + 1 == letterSize ? .on : .off
             bubblesMenu.addItem(item)
         }
+        bubblesMenu.addItem(.separator())
+        let iconsItem = NSMenuItem(title: Strings.keyIcons, action: #selector(toggleKeyIcons), keyEquivalent: "")
+        iconsItem.target = self
+        iconsItem.state = defaults.bool(forKey: "keyIcons") ? .on : .off
+        bubblesMenu.addItem(iconsItem)
         let bubblesItem = NSMenuItem(title: Strings.bubbles, action: nil, keyEquivalent: "")
         bubblesItem.submenu = bubblesMenu
         menu.addItem(bubblesItem)
@@ -411,6 +417,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func chooseKeyboard(_ sender: NSMenuItem) {
         fullKeyboard = sender.tag == 1
+        applyCatSettings()
+    }
+
+    @objc private func toggleKeyIcons() {
+        defaults.set(!defaults.bool(forKey: "keyIcons"), forKey: "keyIcons")
         applyCatSettings()
     }
 
