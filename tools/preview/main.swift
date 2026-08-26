@@ -260,6 +260,63 @@ func writeFigures(to dir: URL, scale: Int = 4) throws {
     }
 }
 
+/// Six cats with very different settings: preview-showcase.png, the README's first picture.
+func writeShowcase(to dir: URL, scale: Int = 4) throws {
+    struct Look {
+        var style, figure, coat, outline: Int32
+        var colors: [Int32] // eyes, whiskers, desk, keyboard, mouse, pad
+        var full = false, leftHanded = false, icons = false, petted = false
+        var bubbles = Int32(CAT_BUBBLES_CLOUDS), letters: Int32 = 2
+        var keys: [(Int32, Float, Int32)] = [] // row, x, id
+    }
+    let H = Int32(CAT_ROW_HOME), T = Int32(CAT_ROW_TOP), B = Int32(CAT_ROW_BOTTOM), S = Int32(CAT_ROW_SPACE)
+    let looks: [Look] = [
+        Look(style: Int32(CAT_STYLE_CARTOON), figure: Int32(CAT_BODY_CLASSIC), coat: Int32(CAT_COAT_GINGER),
+             outline: Int32(CAT_OUTLINE_NORMAL), colors: [0, 0, 0, 0, 0, 0], keys: [(H, 7.25, 1), (T, 9.0, 2)]),
+        Look(style: Int32(CAT_STYLE_NEON), figure: Int32(CAT_BODY_SLENDER), coat: Int32(CAT_COAT_SIAMESE),
+             outline: Int32(CAT_OUTLINE_NORMAL), colors: [4, 2, 1, 2, 3, 3], full: true,
+             bubbles: Int32(CAT_BUBBLES_FLOAT), keys: [(B, 8.75, 1), (T, 4.0, 2), (T, 10.0, 3)]),
+        Look(style: Int32(CAT_STYLE_PIXEL), figure: Int32(CAT_BODY_CHUBBY), coat: Int32(CAT_COAT_GREY_TABBY),
+             outline: Int32(CAT_OUTLINE_THICK), colors: [3, 0, 5, 4, 4, 2], full: true, leftHanded: true,
+             letters: 1, keys: [(T, 2.0, 1), (T, 3.0, 2), (H, 9.25, 3)]),
+        Look(style: Int32(CAT_STYLE_SKETCH), figure: Int32(CAT_BODY_KITTEN), coat: Int32(CAT_COAT_CALICO),
+             outline: Int32(CAT_OUTLINE_STICKER), colors: [0, 0, 4, 3, 3, 5], keys: [(H, 5.25, 1)]),
+        Look(style: Int32(CAT_STYLE_CARTOON), figure: Int32(CAT_BODY_UPRIGHT), coat: Int32(CAT_COAT_BLACK),
+             outline: Int32(CAT_OUTLINE_TINTED), colors: [3, 2, 2, 5, 5, 1], petted: true),
+        Look(style: Int32(CAT_STYLE_CARTOON), figure: Int32(CAT_BODY_SITTING), coat: Int32(CAT_COAT_WHITE),
+             outline: Int32(CAT_OUTLINE_THICK), colors: [6, 1, 1, 1, 1, 4], icons: true,
+             keys: [(B, 1.125, 1), (S, 7.0, 2)]),
+    ]
+    let w = Int(CAT_WIDTH) * scale, h = Int(CAT_HEIGHT) * scale, gap = 3 * scale, columns = 3
+    var sheet = Bitmap(width: w * columns + gap * (columns + 1), height: h * 2 + gap * 3)
+    sheet.fill(0x2E, 0x34, 0x40)
+    for (i, look) in looks.enumerated() {
+        let cat = cat_create(11)!
+        cat_set_figure(cat, look.figure)
+        cat_set_coat(cat, look.coat)
+        cat_set_outline(cat, look.outline)
+        for (part, choice) in look.colors.enumerated() { cat_set_color(cat, Int32(part), choice) }
+        if look.full { cat_set_keyboard(cat, Int32(CAT_KEYBOARD_FULL)) }
+        if look.leftHanded { cat_set_left_handed(cat, 1) }
+        cat_set_key_icons(cat, look.icons ? 1 : 0)
+        cat_set_bubbles(cat, look.bubbles)
+        cat_set_letter_size(cat, look.letters)
+        cat_mouse_move(cat, 0.5, 0.5)
+        cat_look_at(cat, i % 2 == 0 ? -200 : 200, 120)
+        tick(cat, seconds: 0.5)
+        for (row, x, id) in look.keys {
+            cat_key(cat, id, 1, x, row)
+            tick(cat, seconds: 0.12)
+            if id != look.keys.last?.2 { cat_key(cat, id, 0, x, row) }
+            tick(cat, seconds: 0.12)
+        }
+        if look.petted { cat_pet(cat, 1); tick(cat, seconds: 0.1) }
+        sheet.draw(render(cat, style: look.style, scale: scale), at: gap + (i % columns) * (w + gap), gap + (i / columns) * (h + gap))
+        cat_destroy(cat)
+    }
+    try sheet.writePNG(to: dir.appendingPathComponent("preview-showcase.png"))
+}
+
 func writeIcons(to dir: URL) throws {
     var base = Bitmap(width: Int(CAT_ICON_SIZE), height: Int(CAT_ICON_SIZE))
     cat_render_icon(&base.rgba)
@@ -306,6 +363,7 @@ if args[1] == "frames" {
     try writeCoats(to: out)
     try writeOutlines(to: out)
     try writeFigures(to: out)
+    try writeShowcase(to: out)
 } else {
     try writeIcons(to: out)
 }
