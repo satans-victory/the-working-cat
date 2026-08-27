@@ -214,6 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cat_set_coat(cat, Int32(coat))
         cat_set_outline(cat, Int32(defaults.integer(forKey: "outline")))
         cat_set_figure(cat, Int32(defaults.integer(forKey: "figure")))
+        cat_set_desk(cat, defaults.object(forKey: "desk") as? Bool ?? true ? 1 : 0)
         for part in 0..<Int(CAT_PART_COUNT) {
             cat_set_color(cat, Int32(part), Int32(defaults.integer(forKey: "color\(part)")))
         }
@@ -337,6 +338,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         keyboardItem.submenu = keyboardMenu
         menu.addItem(keyboardItem)
 
+        let deskItem = menu.addItem(withTitle: Strings.desk, action: #selector(toggleDesk), keyEquivalent: "")
+        deskItem.target = self
+        deskItem.state = defaults.object(forKey: "desk") as? Bool ?? true ? .on : .off
+
         let handItem = menu.addItem(withTitle: Strings.leftHanded, action: #selector(toggleLeftHanded), keyEquivalent: "")
         handItem.target = self
         handItem.state = leftHanded ? .on : .off
@@ -392,6 +397,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func chooseStyle(_ sender: NSMenuItem) {
         style = sender.tag
+        applyCatSettings()
+    }
+
+    @objc private func toggleDesk() {
+        defaults.set(!(defaults.object(forKey: "desk") as? Bool ?? true), forKey: "desk")
         applyCatSettings()
     }
 

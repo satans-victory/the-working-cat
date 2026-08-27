@@ -54,6 +54,7 @@ enum Command : UINT {
     kCmdBubbleBase = 220, // + CAT_BUBBLES_*
     kCmdLetterBase = 230, // + letter size 1..3
     kCmdKeyIcons = 240,
+    kCmdDesk = 241,
     kCmdStyleBase = 210, // + CAT_STYLE_*
     kCmdCoatBase = 300,  // + CAT_COAT_*
     kCmdColorBase = 400,   // + part * 20 + choice
@@ -111,6 +112,7 @@ struct App {
     int bubbleMode = CAT_BUBBLES_CLOUDS;
     int letterSize = 2;
     bool keyIcons = false;
+    bool desk = true;
     int style = CAT_STYLE_PIXEL;
     int coat = CAT_COAT_GINGER;
     int colors[CAT_PART_COUNT] = {};
@@ -453,6 +455,7 @@ void ApplyCatSettings() {
     for (int part = 0; part < CAT_PART_COUNT; ++part) cat_set_color(g.cat, part, g.colors[part]);
     cat_set_outline(g.cat, g.outline);
     cat_set_figure(g.cat, g.figure);
+    cat_set_desk(g.cat, g.desk ? 1 : 0);
 }
 
 const wchar_t *ColorSettingName(int part) {
@@ -505,6 +508,11 @@ void HandleCommand(UINT command) {
         g.style = static_cast<int>(command - kCmdStyleBase);
         ApplyCatSettings();
         WriteSetting(L"Style", static_cast<DWORD>(g.style));
+        Render();
+    } else if (command == kCmdDesk) {
+        g.desk = !g.desk;
+        ApplyCatSettings();
+        WriteSetting(L"Desk", g.desk ? 1 : 0);
         Render();
     } else if (command == kCmdKeyIcons) {
         g.keyIcons = !g.keyIcons;
@@ -611,6 +619,7 @@ void ShowMenu() {
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(coatMenu), Text(L"Coat", L"Окрас"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(colorsMenu), Text(L"Colours", L"Цвета"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(keyboardMenu), Text(L"Keyboard", L"Клавиатура"));
+    AppendMenuW(menu, MF_STRING | (g.desk ? MF_CHECKED : MF_UNCHECKED), kCmdDesk, Text(L"Show desk", L"Показывать стол"));
     AppendMenuW(menu, MF_STRING | (g.leftHanded ? MF_CHECKED : MF_UNCHECKED), kCmdLeftHanded,
                 Text(L"Left-handed", L"Левша"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(bubbleMenu), Text(L"Key names", L"Названия клавиш"));
@@ -742,6 +751,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     g.bubbleMode = static_cast<int>(ReadSetting(L"BubbleMode", ReadSetting(L"Bubbles", 1) ? CAT_BUBBLES_CLOUDS : CAT_BUBBLES_OFF));
     if (g.bubbleMode < CAT_BUBBLES_OFF || g.bubbleMode > CAT_BUBBLES_FLOAT) g.bubbleMode = CAT_BUBBLES_CLOUDS;
     g.keyIcons = ReadSetting(L"KeyIcons", 0) != 0;
+    g.desk = ReadSetting(L"Desk", 1) != 0;
     g.letterSize = static_cast<int>(ReadSetting(L"LetterSize", 2));
     if (g.letterSize < 1 || g.letterSize > 3) g.letterSize = 2;
     // "Style" replaced the older "Cartoon" switch.

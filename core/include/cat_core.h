@@ -153,6 +153,9 @@ void cat_set_coat(CatState *cat, int coat);
 #define CAT_BODY_COUNT 7
 void cat_set_figure(CatState *cat, int figure);
 
+/* Show (1, default) or hide (0) the desk; without it the keyboard and mouse float. */
+void cat_set_desk(CatState *cat, int shown);
+
 /* How outlines are drawn (in every style). */
 #define CAT_OUTLINE_NORMAL 0
 #define CAT_OUTLINE_THIN 1

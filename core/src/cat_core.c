@@ -119,6 +119,9 @@ static const BodyType BODIES[CAT_BODY_COUNT] = {
 
 /* The figure being drawn (set by the renderers). */
 static const BodyType *body = &BODIES[CAT_BODY_CLASSIC];
+/* Without a desk the body of a cat behind it would hang below the keyboard:
+   it is cut at the keyboard's bottom edge (picture rows from this one down). */
+static int body_cut;
 
 /* ---------------------------------------------------------------- colour choices */
 
@@ -308,6 +311,7 @@ typedef struct {
     int colors[CAT_PART_COUNT];   /* colour choices */
     int outline;                  /* CAT_OUTLINE_* */
     int figure;                   /* CAT_BODY_* */
+    int no_desk;                  /* the desk is hidden: keyboard and mouse float */
     int tail;
     int zzz;                      /* 0 awake, else number of Z's */
     PoseBubble bubbles[MAX_BUBBLES];
@@ -353,6 +357,7 @@ struct CatState {
     int colors[CAT_PART_COUNT];
     int outline;
     int figure;
+    int no_desk;
 
     Pose last_pose;
 };
@@ -595,6 +600,11 @@ static void draw_body(Image *dst, Image *layer) {
     }
     if (coat->patch_a)
         paint_patch(layer, 40.0f + 0.71f * b->brx, b->by - 0.25f * b->bry, 0.43f * b->brx, 0.42f * b->bry, coat->patch_a);
+    if (body_cut) {
+        int x, y;
+        for (y = body_cut + layer->oy; y < H; y++)
+            for (x = 0; x < W; x++) memset(layer->px + (y * W + x) * 4, 0, 4);
+    }
     composite(dst, layer, coat->outline);
     fill_ellipse(dst, 40.0f, b->chest[0], b->chest[1], b->chest[2], coat->chest);
 }
@@ -1228,6 +1238,7 @@ static void use_colors(const Pose *p) {
     pad_theme = &PADS[p->colors[CAT_PART_PAD]];
     outline_mode = p->outline;
     body = &BODIES[p->figure];
+    body_cut = p->no_desk && !body->sits ? DEVICE_Y1 - 1 : 0;
 }
 
 /* ---------------------------------------------------------------- cartoon skin */
@@ -1567,6 +1578,7 @@ static void sm_patch(Smooth *c, float cx, float cy, float rx, float ry, float hx
 static void toon_body(Smooth *c) {
     const BodyType *b = body;
     int pass;
+    if (body_cut) sm_clip(c, -1000.0f, -1000.0f, 1000.0f, (float)body_cut);
     for (pass = 0; pass < 2; pass++) {
         float g = pass ? 0.0f : c->ow;
         uint32_t col = pass ? coat->fur : INK;
@@ -1580,6 +1592,7 @@ static void toon_body(Smooth *c) {
         sm_patch(c, 40.0f + 0.71f * b->brx, b->by - 0.25f * b->bry, 0.43f * b->brx, 0.42f * b->bry, 40.0f, b->by,
                  b->brx, b->bry, coat->patch_a);
     sm_ellipse(c, 40.0f, b->chest[0], b->chest[1], b->chest[2], 0.0f, coat->chest);
+    sm_noclip(c);
 }
 
 static void toon_eye(Smooth *c, float x, float y, int state, uint32_t iris, float f) {
@@ -1920,7 +1933,7 @@ static void render_cartoon(const Pose *p, Smooth *c) {
     c->ow = outline_mode == CAT_OUTLINE_THIN ? 0.3f : outline_mode == CAT_OUTLINE_THICK ? 1.0f : OUTLINE_W;
     sm_noclip(c);
 
-    if (body->sits) {
+    if (body->sits && !p->no_desk) {
         sm_origin(c, (float)SX, (float)TOP);
         part_colors(c, C_DESK, C_OUT);
         toon_desk(c);
@@ -1932,7 +1945,7 @@ static void render_cartoon(const Pose *p, Smooth *c) {
     toon_head(c, p->eyes, p->look_x, p->look_y, p->smile);
 
     sm_origin(c, (float)SX, (float)TOP);
-    if (!body->sits) {
+    if (!body->sits && !p->no_desk) {
         part_colors(c, C_DESK, C_OUT);
         toon_desk(c);
     }
@@ -2046,6 +2059,7 @@ static void make_pose(const CatState *c, Pose *p) {
     memcpy(p->colors, c->colors, sizeof p->colors);
     p->outline = c->outline;
     p->figure = c->figure;
+    p->no_desk = c->no_desk;
     p->left_handed = c->left_handed;
     p->full = c->full_keyboard;
     p->mouse_x = (int)floorf(c->mouse_x + 0.5f);
@@ -2113,7 +2127,7 @@ static void render_pose(const Pose *p, Image *canvas) {
     use_colors(p);
     clear(canvas);
 
-    if (body->sits) { /* a sitting cat sits on the desk, behind the keyboard */
+    if (body->sits && !p->no_desk) { /* a sitting cat sits on the desk, behind the keyboard */
         origin(canvas, &layer, SX, TOP);
         draw_desk(canvas, &layer);
     }
@@ -2123,7 +2137,7 @@ static void render_pose(const Pose *p, Image *canvas) {
     draw_head(canvas, &layer, p->eyes, p->look_x, p->look_y, p->smile, 1);
 
     origin(canvas, &layer, SX, TOP);
-    if (!body->sits) draw_desk(canvas, &layer);
+    if (!body->sits && !p->no_desk) draw_desk(canvas, &layer);
     draw_keyboard(canvas, &layer, &L, p->keys);
     draw_mouse(canvas, &layer, &L, p);
     for (i = 0; i < 2; i++) draw_arm(canvas, &layer, L.shoulder_x[i], L.shoulder_y, p->paw_x[i], p->paw_y[i]);
@@ -2316,6 +2330,8 @@ void cat_set_key_icons(CatState *c, int on) { c->key_icons = on != 0; }
 void cat_set_letter_size(CatState *c, int size) { c->letters = size < 1 ? 1 : size > 3 ? 3 : size; }
 
 void cat_set_keyboard_blocked(CatState *c, int blocked) { c->keyboard_blocked = blocked != 0; }
+
+void cat_set_desk(CatState *c, int shown) { c->no_desk = !shown; }
 
 void cat_set_figure(CatState *c, int figure) {
     figure = figure >= 0 && figure < CAT_BODY_COUNT ? figure : CAT_BODY_CLASSIC;
@@ -2536,6 +2552,7 @@ void cat_render_icon(uint8_t *rgba) {
     eye_choice = whisker_choice = 0;
     outline_mode = CAT_OUTLINE_NORMAL;
     body = &BODIES[CAT_BODY_CLASSIC];
+    body_cut = 0;
     origin(&canvas, &layer, 0, 0);
     clear(&canvas);
     draw_head(&canvas, &layer, EYES_OPEN, 0, 0, 0, 0);
