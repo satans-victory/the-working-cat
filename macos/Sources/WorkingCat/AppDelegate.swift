@@ -34,6 +34,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { defaults.set(newValue, forKey: "leftHanded") }
     }
 
+    private static let mouseHolds: [Double] = [0.5, 1, 1.5, 3, 5, 10]
+    private static let sleepAfters: [Double] = [10, 30, 60, 300, 0] // 0 = never
+
+    private var mouseHold: Double {
+        get { defaults.object(forKey: "mouseHold") as? Double ?? 1.5 }
+        set { defaults.set(newValue, forKey: "mouseHold") }
+    }
+
+    private var sleepAfter: Double {
+        get { defaults.object(forKey: "sleepAfter") as? Double ?? 30 }
+        set { defaults.set(newValue, forKey: "sleepAfter") }
+    }
+
     private var letterSize: Int {
         get {
             let value = defaults.integer(forKey: "letterSize")
@@ -215,6 +228,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cat_set_outline(cat, Int32(defaults.integer(forKey: "outline")))
         cat_set_figure(cat, Int32(defaults.integer(forKey: "figure")))
         cat_set_desk(cat, defaults.object(forKey: "desk") as? Bool ?? true ? 1 : 0)
+        cat_set_mouse_hold(cat, mouseHold)
+        cat_set_sleep_after(cat, sleepAfter)
         for part in 0..<Int(CAT_PART_COUNT) {
             cat_set_color(cat, Int32(part), Int32(defaults.integer(forKey: "color\(part)")))
         }
@@ -371,6 +386,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         bubblesItem.submenu = bubblesMenu
         menu.addItem(bubblesItem)
 
+        let tuningMenu = NSMenu()
+        for (title, values, current, action) in [
+            (Strings.mouseHold, Self.mouseHolds, mouseHold, #selector(chooseMouseHold(_:))),
+            (Strings.sleepAfter, Self.sleepAfters, sleepAfter, #selector(chooseSleepAfter(_:))),
+        ] {
+            let choices = NSMenu()
+            for (index, value) in values.enumerated() {
+                let item = NSMenuItem(title: value == 0 ? Strings.never : Strings.seconds(value), action: action,
+                                      keyEquivalent: "")
+                item.target = self
+                item.tag = index
+                item.state = value == current ? .on : .off
+                choices.addItem(item)
+            }
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            item.submenu = choices
+            tuningMenu.addItem(item)
+        }
+        let tuningItem = NSMenuItem(title: Strings.tuning, action: nil, keyEquivalent: "")
+        tuningItem.submenu = tuningMenu
+        menu.addItem(tuningItem)
+
         let topItem = menu.addItem(withTitle: Strings.alwaysOnTop, action: #selector(toggleOnTop), keyEquivalent: "")
         topItem.target = self
         topItem.state = onTop ? .on : .off
@@ -397,6 +434,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func chooseStyle(_ sender: NSMenuItem) {
         style = sender.tag
+        applyCatSettings()
+    }
+
+    @objc private func chooseMouseHold(_ sender: NSMenuItem) {
+        mouseHold = Self.mouseHolds[sender.tag]
+        applyCatSettings()
+    }
+
+    @objc private func chooseSleepAfter(_ sender: NSMenuItem) {
+        sleepAfter = Self.sleepAfters[sender.tag]
         applyCatSettings()
     }
 

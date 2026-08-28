@@ -25,6 +25,7 @@
 #include <shellapi.h>
 
 #include <algorithm>
+#include <iterator>
 #include <cmath>
 #include <cstdint>
 #include <cwchar>
@@ -55,12 +56,18 @@ enum Command : UINT {
     kCmdLetterBase = 230, // + letter size 1..3
     kCmdKeyIcons = 240,
     kCmdDesk = 241,
+    kCmdMouseHoldBase = 250, // + index into kMouseHolds
+    kCmdSleepBase = 260,     // + index into kSleepAfters
     kCmdStyleBase = 210, // + CAT_STYLE_*
     kCmdCoatBase = 300,  // + CAT_COAT_*
     kCmdColorBase = 400,   // + part * 20 + choice
     kCmdOutlineBase = 540, // + CAT_OUTLINE_*
     kCmdFigureBase = 560,  // + CAT_BODY_*
 };
+
+// Fine tuning choices.
+constexpr int kMouseHolds[] = {500, 1000, 1500, 3000, 5000, 10000}; // milliseconds
+constexpr int kSleepAfters[] = {10, 30, 60, 300, 0};                // seconds, 0 = never
 
 // Colour choices per part, in the core's order (see CAT_PART_* in cat_core.h).
 struct ColorPart {
@@ -113,6 +120,8 @@ struct App {
     int letterSize = 2;
     bool keyIcons = false;
     bool desk = true;
+    int mouseHoldMs = 1500;
+    int sleepAfterS = 30; // 0 = never
     int style = CAT_STYLE_PIXEL;
     int coat = CAT_COAT_GINGER;
     int colors[CAT_PART_COUNT] = {};
@@ -456,6 +465,8 @@ void ApplyCatSettings() {
     cat_set_outline(g.cat, g.outline);
     cat_set_figure(g.cat, g.figure);
     cat_set_desk(g.cat, g.desk ? 1 : 0);
+    cat_set_mouse_hold(g.cat, g.mouseHoldMs / 1000.0);
+    cat_set_sleep_after(g.cat, static_cast<double>(g.sleepAfterS));
 }
 
 const wchar_t *ColorSettingName(int part) {
@@ -509,6 +520,14 @@ void HandleCommand(UINT command) {
         ApplyCatSettings();
         WriteSetting(L"Style", static_cast<DWORD>(g.style));
         Render();
+    } else if (command >= kCmdMouseHoldBase && command < kCmdMouseHoldBase + std::size(kMouseHolds)) {
+        g.mouseHoldMs = kMouseHolds[command - kCmdMouseHoldBase];
+        ApplyCatSettings();
+        WriteSetting(L"MouseHoldMs", static_cast<DWORD>(g.mouseHoldMs));
+    } else if (command >= kCmdSleepBase && command < kCmdSleepBase + std::size(kSleepAfters)) {
+        g.sleepAfterS = kSleepAfters[command - kCmdSleepBase];
+        ApplyCatSettings();
+        WriteSetting(L"SleepAfterS", static_cast<DWORD>(g.sleepAfterS));
     } else if (command == kCmdDesk) {
         g.desk = !g.desk;
         ApplyCatSettings();
@@ -620,6 +639,26 @@ void ShowMenu() {
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(colorsMenu), Text(L"Colours", L"Цвета"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(keyboardMenu), Text(L"Keyboard", L"Клавиатура"));
     AppendMenuW(menu, MF_STRING | (g.desk ? MF_CHECKED : MF_UNCHECKED), kCmdDesk, Text(L"Show desk", L"Показывать стол"));
+    {
+        HMENU tuning = CreatePopupMenu(), hold = CreatePopupMenu(), sleep = CreatePopupMenu();
+        for (size_t i = 0; i < std::size(kMouseHolds); ++i) {
+            wchar_t label[32];
+            swprintf(label, 32, L"%g %ls", kMouseHolds[i] / 1000.0, Text(L"s", L"с"));
+            AppendMenuW(hold, MF_STRING | (kMouseHolds[i] == g.mouseHoldMs ? MF_CHECKED : MF_UNCHECKED),
+                        kCmdMouseHoldBase + i, label);
+        }
+        for (size_t i = 0; i < std::size(kSleepAfters); ++i) {
+            wchar_t label[32];
+            const int v = kSleepAfters[i];
+            if (v == 0) swprintf(label, 32, L"%ls", Text(L"Never", L"Никогда"));
+            else if (v >= 60) swprintf(label, 32, L"%d %ls", v / 60, Text(L"min", L"мин"));
+            else swprintf(label, 32, L"%d %ls", v, Text(L"s", L"с"));
+            AppendMenuW(sleep, MF_STRING | (v == g.sleepAfterS ? MF_CHECKED : MF_UNCHECKED), kCmdSleepBase + i, label);
+        }
+        AppendMenuW(tuning, MF_POPUP, reinterpret_cast<UINT_PTR>(hold), Text(L"Let go of the mouse after", L"Отпускать мышь через"));
+        AppendMenuW(tuning, MF_POPUP, reinterpret_cast<UINT_PTR>(sleep), Text(L"Fall asleep after", L"Засыпать через"));
+        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(tuning), Text(L"Fine tuning", L"Тонкие настройки"));
+    }
     AppendMenuW(menu, MF_STRING | (g.leftHanded ? MF_CHECKED : MF_UNCHECKED), kCmdLeftHanded,
                 Text(L"Left-handed", L"Левша"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(bubbleMenu), Text(L"Key names", L"Названия клавиш"));
@@ -752,6 +791,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (g.bubbleMode < CAT_BUBBLES_OFF || g.bubbleMode > CAT_BUBBLES_FLOAT) g.bubbleMode = CAT_BUBBLES_CLOUDS;
     g.keyIcons = ReadSetting(L"KeyIcons", 0) != 0;
     g.desk = ReadSetting(L"Desk", 1) != 0;
+    g.mouseHoldMs = static_cast<int>(ReadSetting(L"MouseHoldMs", 1500));
+    g.sleepAfterS = static_cast<int>(ReadSetting(L"SleepAfterS", 30));
     g.letterSize = static_cast<int>(ReadSetting(L"LetterSize", 2));
     if (g.letterSize < 1 || g.letterSize > 3) g.letterSize = 2;
     // "Style" replaced the older "Cartoon" switch.

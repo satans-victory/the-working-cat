@@ -156,6 +156,12 @@ void cat_set_figure(CatState *cat, int figure);
 /* Show (1, default) or hide (0) the desk; without it the keyboard and mouse float. */
 void cat_set_desk(CatState *cat, int shown);
 
+/* How long the paw keeps the mouse after it stops (seconds, default 1.5). */
+void cat_set_mouse_hold(CatState *cat, double seconds);
+
+/* Seconds without any input before the cat falls asleep (default 30; 0 = never). */
+void cat_set_sleep_after(CatState *cat, double seconds);
+
 /* How outlines are drawn (in every style). */
 #define CAT_OUTLINE_NORMAL 0
 #define CAT_OUTLINE_THIN 1

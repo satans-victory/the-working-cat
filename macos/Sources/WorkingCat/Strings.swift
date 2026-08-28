@@ -21,6 +21,15 @@ enum Strings {
     static let styles = [pick("Pixel", "Пиксельный"), pick("Cartoon", "Мультяшный"),
                          pick("Pencil Sketch", "Карандаш"), pick("Neon", "Неон")]
     static let desk = pick("Show Desk", "Показывать стол")
+    static let tuning = pick("Fine Tuning", "Тонкие настройки")
+    static let mouseHold = pick("Let Go of the Mouse After", "Отпускать мышь через")
+    static let sleepAfter = pick("Fall Asleep After", "Засыпать через")
+    static let never = pick("Never", "Никогда")
+    static func seconds(_ value: Double) -> String {
+        let number = value == value.rounded() ? String(Int(value)) : String(value).replacingOccurrences(of: ".", with: russian ? "," : ".")
+        if value >= 60 { return "\(Int(value / 60)) " + pick("min", "мин") }
+        return number + " " + pick("s", "с")
+    }
     static let figure = pick("Figure", "Фигура")
     /// In the order of CAT_BODY_*.
     static let figures = [pick("Classic", "Классический"), pick("Chubby", "Пухляш"), pick("Kitten", "Котёнок"),

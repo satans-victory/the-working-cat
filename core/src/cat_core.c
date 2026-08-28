@@ -223,9 +223,9 @@ static const float HOME_X[2] = {9.25f, 4.25f};
 #define KEY_GLOW 0.15f      /* seconds a key stays lit after release */
 #define BUTTON_GLOW 0.12f
 #define HOVER_TIME 0.3      /* seconds a paw hovers over the key it just released */
-#define MOUSE_HOLD 1.5      /* seconds a paw keeps the mouse after it stops */
+#define MOUSE_HOLD 1.5      /* default: seconds a paw keeps the mouse after it stops */
 #define GRIP_DISTANCE 3.0f  /* the mouse moves once the paw is this close to it */
-#define SLEEP_AFTER 30.0    /* seconds without input before the cat dozes off */
+#define SLEEP_AFTER 30.0    /* default: seconds without input before the cat dozes off */
 #define PET_AFTERGLOW 0.6   /* seconds the cat keeps smiling after being petted */
 #define MAX_BUBBLES 16
 #define BUBBLE_LABEL 24     /* UTF-8 bytes of the longest label + 1 */
@@ -358,6 +358,7 @@ struct CatState {
     int outline;
     int figure;
     int no_desk;
+    double mouse_hold, sleep_after; /* seconds; sleep_after 0 = never */
 
     Pose last_pose;
 };
@@ -1989,7 +1990,9 @@ static void approach(float *value, float target, double dt, float speed) {
     *value += (target - *value) * (1.0f - expf(-(float)dt * speed));
 }
 
-static int sleeping(const CatState *c) { return c->time - c->last_activity > SLEEP_AFTER; }
+static int sleeping(const CatState *c) {
+    return c->sleep_after > 0.0 && c->time - c->last_activity > c->sleep_after;
+}
 
 static int petted(const CatState *c) { return c->petting || c->time < c->pet_until; }
 
@@ -2116,7 +2119,7 @@ static void make_pose(const CatState *c, Pose *p) {
         p->look_y = c->look_y;
         p->tail = (int)floorf(sinf((float)c->time * 1.7f) * 1.4f + 0.5f);
     } else {
-        p->zzz = 1 + (int)((c->time - c->last_activity) * 1.2) % 3;
+        p->zzz = 1 + (int)((c->time - c->last_activity - c->sleep_after) * 1.2) % 3;
     }
 }
 
@@ -2249,6 +2252,8 @@ CatState *cat_create(uint32_t seed) {
     }
     c->mouse_until = -100.0;
     c->bubble_mode = CAT_BUBBLES_CLOUDS;
+    c->mouse_hold = MOUSE_HOLD;
+    c->sleep_after = SLEEP_AFTER;
     c->letters = 2;
     c->cursor_x = c->cursor_y = 0.5f;
     c->next_blink = 2.0 + frand(c) * 3.0;
@@ -2332,6 +2337,10 @@ void cat_set_letter_size(CatState *c, int size) { c->letters = size < 1 ? 1 : si
 void cat_set_keyboard_blocked(CatState *c, int blocked) { c->keyboard_blocked = blocked != 0; }
 
 void cat_set_desk(CatState *c, int shown) { c->no_desk = !shown; }
+
+void cat_set_mouse_hold(CatState *c, double seconds) { c->mouse_hold = seconds < 0.1 ? 0.1 : seconds; }
+
+void cat_set_sleep_after(CatState *c, double seconds) { c->sleep_after = seconds > 0.0 ? seconds : 0.0; }
 
 void cat_set_figure(CatState *c, int figure) {
     figure = figure >= 0 && figure < CAT_BODY_COUNT ? figure : CAT_BODY_CLASSIC;
@@ -2418,7 +2427,7 @@ void cat_mouse_move(CatState *c, float x, float y) {
     if (y > 1.0f) y = 1.0f;
     if (c->has_cursor && (fabsf(x - c->cursor_x) > 0.002f || fabsf(y - c->cursor_y) > 0.002f)) {
         c->last_activity = c->time;
-        if (!c->petting) c->mouse_until = c->time + MOUSE_HOLD; /* stroking the cat is not mousing */
+        if (!c->petting) c->mouse_until = c->time + c->mouse_hold; /* stroking the cat is not mousing */
     }
     c->has_cursor = 1;
     c->cursor_x = x;
@@ -2428,14 +2437,14 @@ void cat_mouse_move(CatState *c, float x, float y) {
 void cat_mouse_button(CatState *c, int button, int down) {
     if (button < 0 || button > 2 || c->petting) return;
     c->last_activity = c->time;
-    c->mouse_until = c->time + MOUSE_HOLD;
+    c->mouse_until = c->time + c->mouse_hold;
     if (!down && c->buttons[button]) c->button_glow[button] = BUTTON_GLOW;
     c->buttons[button] = down ? 1 : 0;
 }
 
 void cat_scroll(CatState *c, float notches) {
     c->last_activity = c->time;
-    c->mouse_until = c->time + MOUSE_HOLD;
+    c->mouse_until = c->time + c->mouse_hold;
     c->wheel_travel += fabsf(notches);
     c->wheel_timer = 0.25f;
 }
