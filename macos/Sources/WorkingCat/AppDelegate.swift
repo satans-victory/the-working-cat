@@ -50,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var letterSize: Int {
         get {
             let value = defaults.integer(forKey: "letterSize")
-            return (1...3).contains(value) ? value : 2
+            return (1...4).contains(value) ? value : 2
         }
         set { defaults.set(newValue, forKey: "letterSize") }
     }

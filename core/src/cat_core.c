@@ -172,10 +172,14 @@ static const DeskTheme *desk_theme = &DESKS[0];
 static const KeyboardTheme *keyboard_theme = &KEYBOARDS[0];
 static const MouseTheme *mouse_theme = &MICE[0];
 static const PadTheme *pad_theme = &PADS[0];
-static int eye_choice, whisker_choice;
+static int eye_choice, whisker_choice, letter_choice;
+
+/* Letters: 0 automatic, then fixed colours, the last one follows the coat. */
+static const uint32_t LETTER_COLORS[CAT_LETTER_COLORS] = {0, 0x2B2233u, 0xFFFFFFu, 0xFFD25Cu,
+                                                          0xF59DB1u, 0x7FC4FFu, 0x8BD56Au, 0};
 
 static const int COLOR_COUNTS[CAT_PART_COUNT] = {CAT_EYE_COLORS, CAT_WHISKER_COLORS, CAT_DESK_COLORS,
-                                                 CAT_KEYBOARD_COLORS, CAT_MOUSE_COLORS, CAT_PAD_COLORS};
+                                                 CAT_KEYBOARD_COLORS, CAT_MOUSE_COLORS, CAT_PAD_COLORS, CAT_LETTER_COLORS};
 
 /* Iris of an eye (0: plain dark eye); side 0 is on the viewer's left. */
 static uint32_t eye_iris(int side) {
@@ -186,6 +190,12 @@ static uint32_t eye_iris(int side) {
 
 static int whiskers_shown(void) { return whisker_choice != CAT_WHISKER_COLORS - 1; }
 
+/* The chosen colour of key-name letters (0: automatic). */
+static uint32_t letter_color(void) {
+    if (letter_choice == CAT_LETTER_COLORS - 1) return coat->fur ? coat->fur : 0x101010u;
+    return LETTER_COLORS[letter_choice];
+}
+
 static uint32_t whisker_color(void) {
     return whisker_choice == 0 ? coat->whisker : WHISKER_COLORS[whisker_choice];
 }
@@ -195,7 +205,7 @@ static uint32_t whisker_color(void) {
 /* The cat is drawn around x = 40 ("cat coordinates") and shifted so that it sits
    right behind its keyboard. Its right shoulder is on the viewer's left. */
 #define CAT_CENTER_X 40
-#define TOP 24 /* free rows above the scene for the key bubbles */
+#define TOP 32 /* free rows above the scene for the key bubbles */
 #define SCENE_W 88 /* the scene's own width; the picture is a little wider ... */
 #define SX 2       /* ... so sticker borders fit on both sides (and SX rows at the bottom) */
 
@@ -802,9 +812,9 @@ static const Glyph FONT[] = {
     {'A', ".#.#.#####.##.#"}, {'B', "##.#.###.#.###."}, {'C', ".###..#..#...##"}, {'D', "##.#.##.##.###."},
     {'E', "####..##.#..###"}, {'F', "####..##.#..#.."}, {'G', ".###..#.##.#.##"}, {'H', "#.##.#####.##.#"},
     {'I', "###.#..#..#.###"}, {'J', "..#..#..##.#.#."}, {'K', "#.##.###.#.##.#"}, {'L', "#..#..#..#..###"},
-    {'M', "#.########.##.#"}, {'N', "##.#.##.##.##.#"}, {'O', ".#.#.##.##.#.#."}, {'P', "##.#.###.#..#.."},
+    {'M', "#...###.###.#.##...##...#"}, {'N', "##.#.##.##.##.#"}, {'O', ".#.#.##.##.#.#."}, {'P', "##.#.###.#..#.."},
     {'Q', ".#.#.##.###..##"}, {'R', "##.#.###.#.##.#"}, {'S', ".###...#...###."}, {'T', "###.#..#..#..#."},
-    {'U', "#.##.##.##.####"}, {'V', "#.##.##.##.#.#."}, {'W', "#.##.########.#"}, {'X', "#.##.#.#.#.##.#"},
+    {'U', "#.##.##.##.####"}, {'V', "#.##.##.##.#.#."}, {'W', "#...##...##.#.##.#.#.#.#."}, {'X', "#.##.#.#.#.##.#"},
     {'Y', "#.##.#.#..#..#."}, {'Z', "###..#.#.#..###"}, {'0', "####.##.##.####"}, {'1', ".#.##..#..#.###"},
     {'2', "##...#.#.#..###"}, {'3', "##...#.#...###."}, {'4', "#.##.####..#..#"}, {'5', "####..##...###."},
     {'6', ".###..####.####"}, {'7', "###..#.#..#..#."}, {'8', "####.#####.####"}, {'9', "####.####..###."},
@@ -816,7 +826,7 @@ static const Glyph FONT[] = {
     {0x412, "##.#.###.#.###."}, {0x413, "####..#..#..#.."}, {0x414, "..#...#.#..#.#.######...#"},
     {0x415, "####..##.#..###"}, {0x401, "#.######.#..###"}, {0x416, "#.#.#.###...#...###.#.#.#"},
     {0x417, "##...#.#...###."}, {0x418, "#..##..##.####.##..#"}, {0x419, ".#.#.#...##..###.#.###..#"},
-    {0x41A, "#.##.###.#.##.#"}, {0x41B, ".###.#.#.#.#.#.###.#"}, {0x41C, "#.########.##.#"},
+    {0x41A, "#.##.###.#.##.#"}, {0x41B, ".###.#.#.#.#.#.###.#"}, {0x41C, "#...###.###.#.##...##...#"},
     {0x41D, "#.##.#####.##.#"}, {0x41E, ".#.#.##.##.#.#."}, {0x41F, "####.##.##.##.#"},
     {0x420, "##.#.###.#..#.."}, {0x421, ".###..#..#...##"}, {0x422, "###.#..#..#..#."},
     {0x423, "#.##.#.##..###."}, {0x424, ".###.#.#.##.#.#.###...#.."}, {0x425, "#.##.#.#.#.##.#"},
@@ -916,6 +926,9 @@ static void draw_text_k(Image *im, int x, int y, const char *text, uint32_t c, i
 }
 
 
+/* Clouds are white, or dark under light letters. */
+static uint32_t cloud_fill(void) { return letter_color() && luma(letter_color()) > 0.65f ? 0x3B2A35u : C_WHITE; }
+
 /* Flying letters: white text with an outline, faded by the pose. */
 static void draw_floaters(Image *canvas, Image *layer, const Pose *p) {
     int i, mode = outline_mode;
@@ -923,8 +936,9 @@ static void draw_floaters(Image *canvas, Image *layer, const Pose *p) {
     for (i = 0; i < p->bubble_count; i++) {
         const PoseBubble *b = &p->bubbles[i];
         clear(layer);
-        draw_text_k(layer, b->x - text_width(b->label) * p->letters / 2, b->y4 / 4, b->label, C_SHINE, p->letters);
-        composite_alpha(canvas, layer, C_OUT, b->alpha * 255 / 8);
+        const uint32_t fill = letter_color() ? letter_color() : C_SHINE;
+        draw_text_k(layer, b->x - text_width(b->label) * p->letters / 2, b->y4 / 4, b->label, fill, p->letters);
+        composite_alpha(canvas, layer, luma(fill) > 0.5f ? C_OUT : C_WHITE, b->alpha * 255 / 8);
     }
     outline_mode = mode;
 }
@@ -947,12 +961,12 @@ static void draw_bubbles(Image *canvas, Image *layer, const Pose *p, int right) 
         cloud_box(b->label, k, right, b->pop, &pad, &x0, &y0, &x1, &y1);
         if (x0 < 1) break;
         clear(layer);
-        fill_rect(layer, x0, y0, x1, y1, C_WHITE);
+        fill_rect(layer, x0, y0, x1, y1, cloud_fill());
         erase(layer, x0, y0);
         erase(layer, x1, y0);
         erase(layer, x0, y1);
         erase(layer, x1, y1);
-        draw_text_k(layer, x0 + pad, y0 + pad, b->label, C_OUT, k);
+        draw_text_k(layer, x0 + pad, y0 + pad, b->label, letter_color() ? letter_color() : C_OUT, k);
         {
             int mode = outline_mode; /* bubbles always keep a plain outline */
             outline_mode = CAT_OUTLINE_NORMAL;
@@ -1233,6 +1247,7 @@ static void use_colors(const Pose *p) {
     coat = &COATS[p->coat];
     eye_choice = p->colors[CAT_PART_EYES];
     whisker_choice = p->colors[CAT_PART_WHISKERS];
+    letter_choice = p->colors[CAT_PART_LETTERS];
     desk_theme = &DESKS[p->colors[CAT_PART_DESK]];
     keyboard_theme = &KEYBOARDS[p->colors[CAT_PART_KEYBOARD]];
     mouse_theme = &MICE[p->colors[CAT_PART_MOUSE]];
@@ -1882,8 +1897,14 @@ static void toon_floaters(Smooth *c, const Pose *p) {
         memset(layer, 0, bytes);
         L.px = layer;
         L.alpha = 1.0f;
-        toon_text(&L, x, y, b->label, INK, 0.48f * k + c->ow, k);
-        toon_text(&L, x, y, b->label, C_SHINE, 0.48f * k, k);
+        if (letter_color() && luma(letter_color()) <= 0.5f) { /* dark letters get a light outline */
+            L.exact = 1;
+            toon_text(&L, x, y, b->label, C_WHITE, 0.48f * k + c->ow, k);
+        } else {
+            toon_text(&L, x, y, b->label, INK, 0.48f * k + c->ow, k);
+        }
+        L.exact = letter_color() != 0;
+        toon_text(&L, x, y, b->label, letter_color() ? letter_color() : C_SHINE, 0.48f * k, k);
         put_layer(c, layer, x - 3.0f, y - 3.0f, x + tw + 3.0f, y + 5.0f * k + 3.0f, b->alpha * 255 / 8);
     }
     free(layer);
@@ -1906,8 +1927,9 @@ static void toon_bubbles(Smooth *c, const Pose *p, int right) {
         L.px = layer;
         L.alpha = 1.0f;
         sm_rrect(&L, x0 + 0.1f, y0 + 0.1f, x1 + 0.9f, y1 + 0.9f, 1.2f + 0.4f * k, OUTLINE_W, INK);
-        sm_rrect(&L, x0 + 0.1f, y0 + 0.1f, x1 + 0.9f, y1 + 0.9f, 1.2f + 0.4f * k, 0.0f, C_WHITE);
-        toon_text(&L, (float)(x0 + pad), (float)(y0 + pad), b->label, INK, 0.48f * k, k);
+        sm_rrect(&L, x0 + 0.1f, y0 + 0.1f, x1 + 0.9f, y1 + 0.9f, 1.2f + 0.4f * k, 0.0f, cloud_fill());
+        L.exact = letter_color() != 0; /* chosen colours stay as they are in every style */
+        toon_text(&L, (float)(x0 + pad), (float)(y0 + pad), b->label, letter_color() ? letter_color() : INK, 0.48f * k, k);
         /* put the bubble on the picture with its fade */
         bx0 = (int)((x0 - 1) * c->s); by0 = (int)((y0 - 1) * c->s);
         bx1 = (int)((x1 + 2) * c->s); by1 = (int)((y1 + 2) * c->s);
@@ -2332,7 +2354,7 @@ void cat_set_pc_labels(CatState *c, int on) { c->pc_labels = on != 0; }
 
 void cat_set_key_icons(CatState *c, int on) { c->key_icons = on != 0; }
 
-void cat_set_letter_size(CatState *c, int size) { c->letters = size < 1 ? 1 : size > 3 ? 3 : size; }
+void cat_set_letter_size(CatState *c, int size) { c->letters = size < 1 ? 1 : size > 4 ? 4 : size; }
 
 void cat_set_keyboard_blocked(CatState *c, int blocked) { c->keyboard_blocked = blocked != 0; }
 

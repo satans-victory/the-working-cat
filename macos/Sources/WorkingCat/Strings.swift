@@ -15,7 +15,7 @@ enum Strings {
     static let keyIcons = pick("Icons Instead of Words", "Значки вместо слов")
     /// Letter sizes 1, 2, 3.
     static let letterSizes = [pick("Small Letters", "Мелкие буквы"), pick("Medium Letters", "Средние буквы"),
-                              pick("Large Letters", "Крупные буквы")]
+                              pick("Large Letters", "Крупные буквы"), pick("Huge Letters", "Огромные буквы")]
     static let style = pick("Style", "Стиль")
     /// In the order of CAT_STYLE_*.
     static let styles = [pick("Pixel", "Пиксельный"), pick("Cartoon", "Мультяшный"),
@@ -62,6 +62,9 @@ enum Strings {
                                   pick("Pink", "Розовая"), pick("Mint", "Мятная"), pick("Red", "Красная")]),
         (pick("Mouse Pad", "Коврик"), [pick("Blue", "Синий"), pick("Red", "Красный"), pick("Green", "Зелёный"),
                                        pick("Purple", "Фиолетовый"), pick("Black", "Чёрный"), pick("Pink", "Розовый")]),
+        (pick("Letters", "Буквы"), [pick("Automatic", "Авто"), pick("Black", "Чёрные"), pick("White", "Белые"),
+                                    pick("Yellow", "Жёлтые"), pick("Pink", "Розовые"), pick("Blue", "Голубые"),
+                                    pick("Green", "Зелёные"), pick("Coat's", "Под окрас")]),
     ]
     static let keyboard = pick("Keyboard", "Клавиатура")
     static let keyboardSimple = pick("Simple", "Упрощённая")

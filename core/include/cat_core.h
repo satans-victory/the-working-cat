@@ -16,7 +16,7 @@ extern "C" {
 
 /* Size of the rendered picture in "cat pixels". Apps scale it up (nearest). */
 #define CAT_WIDTH 92
-#define CAT_HEIGHT 86
+#define CAT_HEIGHT 94
 
 /* Size of the square head-only picture used for app icons. */
 #define CAT_ICON_SIZE 32
@@ -85,7 +85,7 @@ void cat_key_named(CatState *cat, int key_id, int down, float x, int row, const 
 #define CAT_BUBBLES_FLOAT 2  /* each name flies up from its key and fades away */
 void cat_set_bubbles(CatState *cat, int mode);
 
-/* Size of the letters in clouds and flying letters: 1 small, 2 medium (default), 3 large. */
+/* Size of the letters in clouds and flying letters: 1 small, 2 medium (default), 3 large, 4 huge. */
 void cat_set_letter_size(CatState *cat, int size);
 
 /* 1: service keys and the space bar show icons (⇧ ⌘ ⌥ ⌃ ⏎ ⌫ ⇥ ␣ ...) instead of names. */
@@ -179,13 +179,15 @@ void cat_set_outline(CatState *cat, int outline);
 #define CAT_PART_KEYBOARD 3
 #define CAT_PART_MOUSE 4
 #define CAT_PART_PAD 5
-#define CAT_PART_COUNT 6
+#define CAT_PART_LETTERS 6
+#define CAT_PART_COUNT 7
 #define CAT_EYE_COLORS 7      /* coat's, dark, yellow, green, blue, amber, odd (blue + amber) */
 #define CAT_WHISKER_COLORS 6  /* coat's, dark, white, silver, gold, none */
 #define CAT_DESK_COLORS 6     /* wood, dark wood, white, grey, pink, mint */
 #define CAT_KEYBOARD_COLORS 6 /* slate, white, black, pink, mint, retro */
 #define CAT_MOUSE_COLORS 6    /* slate, white, black, pink, mint, red */
 #define CAT_PAD_COLORS 6      /* blue, red, green, purple, black, pink */
+#define CAT_LETTER_COLORS 8   /* automatic, black, white, yellow, pink, blue, green, coat's */
 int cat_color_count(int part);
 void cat_set_color(CatState *cat, int part, int choice);
 

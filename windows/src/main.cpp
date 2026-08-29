@@ -87,6 +87,10 @@ const wchar_t *const kMouseEn[] = {L"Slate", L"White", L"Black", L"Pink", L"Mint
 const wchar_t *const kMouseRu[] = {L"Графитовая", L"Белая", L"Чёрная", L"Розовая", L"Мятная", L"Красная"};
 const wchar_t *const kPadEn[] = {L"Blue", L"Red", L"Green", L"Purple", L"Black", L"Pink"};
 const wchar_t *const kPadRu[] = {L"Синий", L"Красный", L"Зелёный", L"Фиолетовый", L"Чёрный", L"Розовый"};
+const wchar_t *const kLettersEn[] = {L"Automatic", L"Black", L"White", L"Yellow", L"Pink", L"Blue", L"Green", L"Coat's"};
+const wchar_t *const kLettersRu[] = {L"Авто", L"Чёрные", L"Белые", L"Жёлтые", L"Розовые", L"Голубые", L"Зелёные",
+                                     L"Под окрас"};
+static_assert(sizeof(kLettersEn) / sizeof(kLettersEn[0]) == CAT_LETTER_COLORS, "letter colour names");
 static_assert(sizeof(kEyesEn) / sizeof(kEyesEn[0]) == CAT_EYE_COLORS, "eye colour names");
 static_assert(sizeof(kWhiskersEn) / sizeof(kWhiskersEn[0]) == CAT_WHISKER_COLORS, "whisker colour names");
 static_assert(sizeof(kDeskEn) / sizeof(kDeskEn[0]) == CAT_DESK_COLORS, "desk colour names");
@@ -100,6 +104,7 @@ const ColorPart kColorParts[CAT_PART_COUNT] = {
     {L"Keyboard", L"Клавиатура", CAT_KEYBOARD_COLORS, kKeyboardEn, kKeyboardRu},
     {L"Mouse", L"Мышка", CAT_MOUSE_COLORS, kMouseEn, kMouseRu},
     {L"Mouse pad", L"Коврик", CAT_PAD_COLORS, kPadEn, kPadRu},
+    {L"Letters", L"Буквы", CAT_LETTER_COLORS, kLettersEn, kLettersRu},
 };
 
 struct App {
@@ -470,8 +475,8 @@ void ApplyCatSettings() {
 }
 
 const wchar_t *ColorSettingName(int part) {
-    static const wchar_t *const names[CAT_PART_COUNT] = {L"Color0", L"Color1", L"Color2",
-                                                         L"Color3", L"Color4", L"Color5"};
+    static const wchar_t *const names[CAT_PART_COUNT] = {L"Color0", L"Color1", L"Color2", L"Color3",
+                                                         L"Color4", L"Color5", L"Color6"};
     return names[part];
 }
 
@@ -537,7 +542,7 @@ void HandleCommand(UINT command) {
         g.keyIcons = !g.keyIcons;
         ApplyCatSettings();
         WriteSetting(L"KeyIcons", g.keyIcons ? 1 : 0);
-    } else if (command >= kCmdLetterBase + 1 && command <= kCmdLetterBase + 3) {
+    } else if (command >= kCmdLetterBase + 1 && command <= kCmdLetterBase + 4) {
         g.letterSize = static_cast<int>(command - kCmdLetterBase);
         ApplyCatSettings();
         WriteSetting(L"LetterSize", static_cast<DWORD>(g.letterSize));
@@ -590,10 +595,10 @@ void ShowMenu() {
         AppendMenuW(bubbleMenu, MF_STRING | (i == g.bubbleMode ? MF_CHECKED : MF_UNCHECKED), kCmdBubbleBase + i,
                     Text(bubblesEn[i], bubblesRu[i]));
     }
-    static const wchar_t *const sizesEn[] = {L"Small letters", L"Medium letters", L"Large letters"};
-    static const wchar_t *const sizesRu[] = {L"Мелкие буквы", L"Средние буквы", L"Крупные буквы"};
+    static const wchar_t *const sizesEn[] = {L"Small letters", L"Medium letters", L"Large letters", L"Huge letters"};
+    static const wchar_t *const sizesRu[] = {L"Мелкие буквы", L"Средние буквы", L"Крупные буквы", L"Огромные буквы"};
     AppendMenuW(bubbleMenu, MF_SEPARATOR, 0, nullptr);
-    for (int i = 1; i <= 3; ++i) {
+    for (int i = 1; i <= 4; ++i) {
         AppendMenuW(bubbleMenu, MF_STRING | (i == g.letterSize ? MF_CHECKED : MF_UNCHECKED), kCmdLetterBase + i,
                     Text(sizesEn[i - 1], sizesRu[i - 1]));
     }
@@ -794,7 +799,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     g.mouseHoldMs = static_cast<int>(ReadSetting(L"MouseHoldMs", 1500));
     g.sleepAfterS = static_cast<int>(ReadSetting(L"SleepAfterS", 30));
     g.letterSize = static_cast<int>(ReadSetting(L"LetterSize", 2));
-    if (g.letterSize < 1 || g.letterSize > 3) g.letterSize = 2;
+    if (g.letterSize < 1 || g.letterSize > 4) g.letterSize = 2;
     // "Style" replaced the older "Cartoon" switch.
     g.style = static_cast<int>(ReadSetting(L"Style", ReadSetting(L"Cartoon", 0) ? CAT_STYLE_CARTOON : CAT_STYLE_PIXEL));
     if (g.style < 0 || g.style >= CAT_STYLE_COUNT) g.style = CAT_STYLE_PIXEL;
