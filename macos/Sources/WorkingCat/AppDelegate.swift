@@ -259,6 +259,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func fill(_ menu: NSMenu) {
+        menu.addItem(withTitle: Strings.randomCat, action: #selector(randomCat), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+
         let sizeMenu = NSMenu()
         for value in Self.scales {
             let item = NSMenuItem(title: "\(value)×", action: #selector(chooseScale(_:)), keyEquivalent: "")
@@ -444,6 +447,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func chooseSleepAfter(_ sender: NSMenuItem) {
         sleepAfter = Self.sleepAfters[sender.tag]
+        applyCatSettings()
+    }
+
+    /// Everything about the cat's looks at random: style, figure, coat, outline,
+    /// colours, keyboard, desk and key names. Hand, size and timings stay.
+    @objc private func randomCat() {
+        func pick(_ count: Int32) -> Int { Int.random(in: 0..<Int(count)) }
+        defaults.set(pick(CAT_STYLE_COUNT), forKey: "style")
+        defaults.set(pick(CAT_BODY_COUNT), forKey: "figure")
+        defaults.set(pick(CAT_COAT_COUNT), forKey: "coat")
+        defaults.set(pick(CAT_OUTLINE_COUNT), forKey: "outline")
+        for part in 0..<Int(CAT_PART_COUNT) {
+            defaults.set(Int.random(in: 0..<Int(cat_color_count(Int32(part)))), forKey: "color\(part)")
+        }
+        fullKeyboard = Bool.random()
+        defaults.set(Int.random(in: 0..<4) != 0, forKey: "desk")
+        bubbleMode = Bool.random() ? Int(CAT_BUBBLES_CLOUDS) : Int(CAT_BUBBLES_FLOAT)
+        letterSize = Int.random(in: 1...3)
+        defaults.set(Bool.random(), forKey: "keyIcons")
         applyCatSettings()
     }
 

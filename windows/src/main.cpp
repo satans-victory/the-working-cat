@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <random>
 #include <cmath>
 #include <cstdint>
 #include <cwchar>
@@ -56,6 +57,7 @@ enum Command : UINT {
     kCmdLetterBase = 230, // + letter size 1..3
     kCmdKeyIcons = 240,
     kCmdDesk = 241,
+    kCmdRandomCat = 242,
     kCmdMouseHoldBase = 250, // + index into kMouseHolds
     kCmdSleepBase = 260,     // + index into kSleepAfters
     kCmdStyleBase = 210, // + CAT_STYLE_*
@@ -533,6 +535,33 @@ void HandleCommand(UINT command) {
         g.sleepAfterS = kSleepAfters[command - kCmdSleepBase];
         ApplyCatSettings();
         WriteSetting(L"SleepAfterS", static_cast<DWORD>(g.sleepAfterS));
+    } else if (command == kCmdRandomCat) {
+        // Everything about the cat's looks at random; hand, size and timings stay.
+        static std::mt19937 rng{std::random_device{}()};
+        auto pick = [](int count) { return std::uniform_int_distribution<int>(0, count - 1)(rng); };
+        g.style = pick(CAT_STYLE_COUNT);
+        g.figure = pick(CAT_BODY_COUNT);
+        g.coat = pick(CAT_COAT_COUNT);
+        g.outline = pick(CAT_OUTLINE_COUNT);
+        for (int part = 0; part < CAT_PART_COUNT; ++part) g.colors[part] = pick(cat_color_count(part));
+        g.fullKeyboard = pick(2) == 1;
+        g.desk = pick(4) != 0;
+        g.bubbleMode = pick(2) ? CAT_BUBBLES_FLOAT : CAT_BUBBLES_CLOUDS;
+        g.letterSize = 1 + pick(3);
+        g.keyIcons = pick(2) == 1;
+        ApplyCatSettings();
+        WriteSetting(L"Style", static_cast<DWORD>(g.style));
+        WriteSetting(L"Figure", static_cast<DWORD>(g.figure));
+        WriteSetting(L"Coat", static_cast<DWORD>(g.coat));
+        WriteSetting(L"Outline", static_cast<DWORD>(g.outline));
+        for (int part = 0; part < CAT_PART_COUNT; ++part)
+            WriteSetting(ColorSettingName(part), static_cast<DWORD>(g.colors[part]));
+        WriteSetting(L"FullKeyboard", g.fullKeyboard ? 1 : 0);
+        WriteSetting(L"Desk", g.desk ? 1 : 0);
+        WriteSetting(L"BubbleMode", static_cast<DWORD>(g.bubbleMode));
+        WriteSetting(L"LetterSize", static_cast<DWORD>(g.letterSize));
+        WriteSetting(L"KeyIcons", g.keyIcons ? 1 : 0);
+        Render();
     } else if (command == kCmdDesk) {
         g.desk = !g.desk;
         ApplyCatSettings();
@@ -636,6 +665,8 @@ void ShowMenu() {
     AppendMenuW(keyboardMenu, MF_STRING | (g.fullKeyboard ? MF_CHECKED : MF_UNCHECKED), kCmdKeyboardFull,
                 Text(L"Full", L"Полная"));
     HMENU menu = CreatePopupMenu();
+    AppendMenuW(menu, MF_STRING, kCmdRandomCat, Text(L"Random cat", L"Случайный котик"));
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(sizeMenu), Text(L"Size", L"Размер"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(styleMenu), Text(L"Style", L"Стиль"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(figureMenu), Text(L"Figure", L"Фигура"));

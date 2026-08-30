@@ -8,6 +8,7 @@ enum Strings {
     static let size = pick("Size", "Размер")
     static let alwaysOnTop = pick("Always on Top", "Поверх всех окон")
     static let moveToCorner = pick("Move to Corner", "Вернуть в угол")
+    static let randomCat = pick("Random Cat", "Случайный котик")
     static let leftHanded = pick("Left-Handed", "Левша")
     static let bubbles = pick("Key Names", "Названия клавиш")
     /// In the order of CAT_BUBBLES_*.
