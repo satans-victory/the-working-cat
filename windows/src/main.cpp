@@ -632,9 +632,9 @@ void ShowMenu() {
                     Text(sizesEn[i - 1], sizesRu[i - 1]));
     }
     static const wchar_t *const figuresEn[] = {L"Classic", L"Chubby", L"Kitten", L"Slender",
-                                               L"Fluffy", L"Upright", L"Sitting"};
+                                               L"Fluffy", L"Upright", L"Sitting", L"Big-eyed"};
     static const wchar_t *const figuresRu[] = {L"Классический", L"Пухляш", L"Котёнок", L"Изящный",
-                                               L"Пушистый", L"Как человек", L"Сидящий"};
+                                               L"Пушистый", L"Как человек", L"Сидящий", L"Глазастик"};
     static_assert(sizeof(figuresEn) / sizeof(figuresEn[0]) == CAT_BODY_COUNT, "a name for every figure");
     HMENU figureMenu = CreatePopupMenu();
     for (int i = 0; i < CAT_BODY_COUNT; ++i) {

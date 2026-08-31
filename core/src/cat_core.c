@@ -98,23 +98,28 @@ typedef struct {
     float zx, zy;                 /* where the Z's of sleep start */
     float hips_dx, hips_dy;       /* where the haunches are: centre +-dx, body centre + dy */
     float arm_r, paw_r;           /* thickness of the front legs and size of the paws */
+    float eye_scale;              /* eye size in the smooth styles (1: classic) */
+    int big_eyes;                 /* pixel style: big round eyes in the small face */
+    int minimal;                  /* minimal face: no white muzzle, no blush */
 } BodyType;
 
 static const BodyType BODIES[CAT_BODY_COUNT] = {
     /* classic */
-    {17.0f, 15.0f, 11.6f, {25.0f, 13.0f, 28.0f, 1.5f, 37.0f, 8.0f}, {27.8f, 10.5f, 28.8f, 4.5f, 33.5f, 8.2f}, 38.0f, 14.0f, 12.0f, {33.5f, 6.5f, 5.5f}, 0.0f, 10.5f, 30.5f, {{50.0f, 35.0f}, {57.0f, 31.0f}, {61.5f, 24.5f}, {61.0f, 18.0f}}, 2.3f, 1.0f, 0, 0, 0, 0, 0, 60.0f, 12.0f, 7.0f, 7.5f, 2.6f, 3.2f},
+    {17.0f, 15.0f, 11.6f, {25.0f, 13.0f, 28.0f, 1.5f, 37.0f, 8.0f}, {27.8f, 10.5f, 28.8f, 4.5f, 33.5f, 8.2f}, 38.0f, 14.0f, 12.0f, {33.5f, 6.5f, 5.5f}, 0.0f, 10.5f, 30.5f, {{50.0f, 35.0f}, {57.0f, 31.0f}, {61.5f, 24.5f}, {61.0f, 18.0f}}, 2.3f, 1.0f, 0, 0, 0, 0, 0, 60.0f, 12.0f, 7.0f, 7.5f, 2.6f, 3.2f, 1.0f, 0, 0},
     /* chubby */
-    {18.0f, 16.5f, 12.0f, {24.5f, 13.5f, 27.5f, 4.5f, 35.5f, 9.5f}, {26.6f, 11.6f, 27.8f, 7.0f, 32.6f, 9.7f}, 38.5f, 17.5f, 13.0f, {34.0f, 8.0f, 6.0f}, 0.0f, 12.5f, 31.0f, {{52.0f, 36.0f}, {60.0f, 32.0f}, {64.5f, 25.0f}, {63.5f, 18.5f}}, 2.9f, 1.0f, 0, 0, 0, 0, 1, 63.0f, 12.0f, 7.0f, 7.5f, 2.6f, 3.2f},
+    {18.0f, 16.5f, 12.0f, {24.5f, 13.5f, 27.5f, 4.5f, 35.5f, 9.5f}, {26.6f, 11.6f, 27.8f, 7.0f, 32.6f, 9.7f}, 38.5f, 17.5f, 13.0f, {34.0f, 8.0f, 6.0f}, 0.0f, 12.5f, 31.0f, {{52.0f, 36.0f}, {60.0f, 32.0f}, {64.5f, 25.0f}, {63.5f, 18.5f}}, 2.9f, 1.0f, 0, 0, 0, 0, 1, 63.0f, 12.0f, 7.0f, 7.5f, 2.6f, 3.2f, 1.0f, 0, 0},
     /* kitten */
-    {19.0f, 15.5f, 13.0f, {24.0f, 15.0f, 25.5f, 1.0f, 35.5f, 8.5f}, {26.3f, 12.7f, 26.8f, 4.3f, 32.6f, 8.8f}, 40.5f, 11.0f, 10.0f, {37.0f, 5.0f, 4.5f}, 0.0f, 8.0f, 34.0f, {{47.0f, 39.0f}, {53.0f, 36.0f}, {56.5f, 30.0f}, {55.5f, 24.0f}}, 1.8f, 1.0f, 0, 0, 0, 0, 0, 58.0f, 10.0f, 7.0f, 7.5f, 2.6f, 3.2f},
+    {19.0f, 15.5f, 13.0f, {24.0f, 15.0f, 25.5f, 1.0f, 35.5f, 8.5f}, {26.3f, 12.7f, 26.8f, 4.3f, 32.6f, 8.8f}, 40.5f, 11.0f, 10.0f, {37.0f, 5.0f, 4.5f}, 0.0f, 8.0f, 34.0f, {{47.0f, 39.0f}, {53.0f, 36.0f}, {56.5f, 30.0f}, {55.5f, 24.0f}}, 1.8f, 1.0f, 0, 0, 0, 0, 0, 58.0f, 10.0f, 7.0f, 7.5f, 2.6f, 3.2f, 1.0f, 0, 0},
     /* slender */
-    {16.0f, 12.0f, 10.5f, {28.5f, 11.5f, 29.5f, -3.0f, 37.0f, 6.0f}, {30.0f, 9.2f, 30.4f, 0.6f, 34.8f, 6.3f}, 38.0f, 10.5f, 13.0f, {33.0f, 4.5f, 5.0f}, 0.0f, 8.0f, 30.0f, {{48.0f, 36.0f}, {55.0f, 33.0f}, {59.5f, 24.0f}, {57.5f, 13.0f}}, 1.9f, 0.84f, 1, 0, 0, 0, 0, 56.0f, 6.0f, 7.0f, 7.5f, 2.6f, 3.2f},
+    {16.0f, 12.0f, 10.5f, {28.5f, 11.5f, 29.5f, -3.0f, 37.0f, 6.0f}, {30.0f, 9.2f, 30.4f, 0.6f, 34.8f, 6.3f}, 38.0f, 10.5f, 13.0f, {33.0f, 4.5f, 5.0f}, 0.0f, 8.0f, 30.0f, {{48.0f, 36.0f}, {55.0f, 33.0f}, {59.5f, 24.0f}, {57.5f, 13.0f}}, 1.9f, 0.84f, 1, 0, 0, 0, 0, 56.0f, 6.0f, 7.0f, 7.5f, 2.6f, 3.2f, 1.0f, 0, 0},
     /* fluffy */
-    {17.0f, 15.5f, 11.6f, {25.0f, 13.0f, 28.0f, 1.5f, 37.0f, 8.0f}, {27.8f, 10.5f, 28.8f, 4.5f, 33.5f, 8.2f}, 38.0f, 16.0f, 12.5f, {33.5f, 8.0f, 6.0f}, 0.0f, 11.0f, 30.5f, {{50.0f, 35.0f}, {57.0f, 31.0f}, {61.5f, 24.5f}, {61.0f, 18.0f}}, 3.3f, 1.0f, 0, 0, 0, 1, 0, 62.0f, 11.0f, 7.0f, 7.5f, 2.6f, 3.2f},
+    {17.0f, 15.5f, 11.6f, {25.0f, 13.0f, 28.0f, 1.5f, 37.0f, 8.0f}, {27.8f, 10.5f, 28.8f, 4.5f, 33.5f, 8.2f}, 38.0f, 16.0f, 12.5f, {33.5f, 8.0f, 6.0f}, 0.0f, 11.0f, 30.5f, {{50.0f, 35.0f}, {57.0f, 31.0f}, {61.5f, 24.5f}, {61.0f, 18.0f}}, 3.3f, 1.0f, 0, 0, 0, 1, 0, 62.0f, 11.0f, 7.0f, 7.5f, 2.6f, 3.2f, 1.0f, 0, 0},
     /* upright: sits on its bottom like a person, arms forward */
-    {10.0f, 9.5f, 8.0f, {32.0f, 7.0f, 33.5f, -0.5f, 38.0f, 3.5f}, {33.2f, 5.9f, 33.9f, 1.9f, 36.6f, 4.1f}, 30.0f, 8.0f, 12.5f, {23.0f, 3.8f, 4.5f}, 5.2f, 5.5f, 20.0f, {{46.0f, 41.0f}, {53.0f, 40.0f}, {57.0f, 34.0f}, {55.5f, 28.0f}}, 2.0f, 0.6f, 0, 1, 1, 0, 0, 51.0f, -2.0f, 5.5f, 7.5f, 2.1f, 2.7f},
+    {10.0f, 9.5f, 8.0f, {32.0f, 7.0f, 33.5f, -0.5f, 38.0f, 3.5f}, {33.2f, 5.9f, 33.9f, 1.9f, 36.6f, 4.1f}, 30.0f, 8.0f, 12.5f, {23.0f, 3.8f, 4.5f}, 5.2f, 5.5f, 20.0f, {{46.0f, 41.0f}, {53.0f, 40.0f}, {57.0f, 34.0f}, {55.5f, 28.0f}}, 2.0f, 0.6f, 0, 1, 1, 0, 0, 51.0f, -2.0f, 5.5f, 7.5f, 2.1f, 2.7f, 1.0f, 0, 0},
     /* natural: a cat sitting on its haunches at the back of the desk, front paws reaching the keyboard */
-    {9.0f, 10.5f, 8.5f, {30.5f, 5.5f, 32.0f, -2.5f, 37.5f, 1.5f}, {31.8f, 4.1f, 32.4f, -0.2f, 36.1f, 2.0f}, 23.0f, 7.0f, 9.0f, {21.0f, 4.0f, 5.0f}, 6.8f, 3.2f, 25.0f, {{47.0f, 35.0f}, {53.0f, 36.0f}, {57.5f, 33.0f}, {58.0f, 27.0f}}, 2.0f, 0.7f, 0, 1, 1, 0, 0, 51.0f, -4.0f, 6.5f, 7.5f, 2.0f, 2.6f},
+    {9.0f, 10.5f, 8.5f, {30.5f, 5.5f, 32.0f, -2.5f, 37.5f, 1.5f}, {31.8f, 4.1f, 32.4f, -0.2f, 36.1f, 2.0f}, 23.0f, 7.0f, 9.0f, {21.0f, 4.0f, 5.0f}, 6.8f, 3.2f, 25.0f, {{47.0f, 35.0f}, {53.0f, 36.0f}, {57.5f, 33.0f}, {58.0f, 27.0f}}, 2.0f, 0.7f, 0, 1, 1, 0, 0, 51.0f, -4.0f, 6.5f, 7.5f, 2.0f, 2.6f, 1.0f, 0, 0},
+    /* round: a whole round cat with big round eyes and a minimal face */
+    {12.0f, 11.0f, 9.5f, {31.0f, 7.0f, 32.5f, -1.0f, 38.0f, 3.5f}, {32.2f, 5.7f, 32.9f, 1.4f, 36.6f, 3.9f}, 28.0f, 10.5f, 11.5f, {0.0f, 0.0f, 0.0f}, 7.0f, 4.5f, 25.0f, {{47.0f, 38.0f}, {55.0f, 37.0f}, {60.0f, 32.0f}, {62.0f, 25.0f}}, 1.9f, 0.75f, 0, 1, 1, 0, 0, 53.0f, -2.0f, 5.5f, 7.0f, 2.3f, 2.9f, 1.6f, 1, 1},
 };
 
 /* The figure being drawn (set by the renderers). */
@@ -617,7 +622,7 @@ static void draw_body(Image *dst, Image *layer) {
             for (x = 0; x < W; x++) memset(layer->px + (y * W + x) * 4, 0, 4);
     }
     composite(dst, layer, coat->outline);
-    fill_ellipse(dst, 40.0f, b->chest[0], b->chest[1], b->chest[2], coat->chest);
+    if (b->chest[1] > 0.0f) fill_ellipse(dst, 40.0f, b->chest[0], b->chest[1], b->chest[2], coat->chest);
 }
 
 static void draw_eye(Image *im, int x, int y, int state, uint32_t iris) {
@@ -661,9 +666,52 @@ static void draw_small_eye(Image *im, int x, int y, int state, uint32_t iris) {
     }
 }
 
+/* Big round eyes: 5 x 5. */
+static void draw_round_eye(Image *im, int x, int y, int state, uint32_t iris) {
+    if (state == EYES_OPEN) {
+        uint32_t ring = iris ? iris : C_EYE;
+        fill_rect(im, x + 1, y, x + 3, y, ring);
+        fill_rect(im, x, y + 1, x + 4, y + 3, ring);
+        fill_rect(im, x + 1, y + 4, x + 3, y + 4, ring);
+        if (iris) fill_rect(im, x + 2, y + 1, x + 3, y + 3, C_EYE); /* pupil */
+        put(im, x + 1, y + 1, C_SHINE);
+        put(im, x + 3, y + 3, iris ? ring : C_SHINE);
+    } else if (state == EYES_BLINK) {
+        fill_rect(im, x, y + 3, x + 4, y + 3, C_EYE);
+    } else if (state == EYES_HAPPY) {
+        put(im, x, y + 3, C_EYE);
+        fill_rect(im, x + 1, y + 2, x + 3, y + 2, C_EYE);
+        put(im, x + 4, y + 3, C_EYE);
+    } else {
+        put(im, x, y + 2, C_EYE);
+        fill_rect(im, x + 1, y + 3, x + 3, y + 3, C_EYE);
+        put(im, x + 4, y + 2, C_EYE);
+    }
+}
+
 /* The face of a small head (pixel style), around the head centre. */
 static void draw_small_face(Image *dst, int eyes, int look_x, int look_y, int smile, int whiskers) {
     int y = (int)floorf(body->hy + 0.5f);
+    if (body->big_eyes) { /* big round eyes, tiny nose and mouth, nothing else */
+        draw_round_eye(dst, 33 + look_x, y - 3 + look_y, eyes, eye_iris(0));
+        draw_round_eye(dst, 42 + look_x, y - 3 + look_y, eyes, eye_iris(1));
+        fill_rect(dst, 39, y + 3, 40, y + 3, coat->nose);
+        if (smile) {
+            fill_rect(dst, 38, y + 4, 41, y + 4, C_OUT);
+            fill_rect(dst, 39, y + 5, 40, y + 5, C_PINK);
+        } else {
+            put(dst, 38, y + 5, coat->mouth);
+            fill_rect(dst, 39, y + 4, 40, y + 4, coat->mouth);
+            put(dst, 41, y + 5, coat->mouth);
+        }
+        if (whiskers && whiskers_shown()) {
+            draw_line(dst, 36, y + 4, 30, y + 3, whisker_color());
+            draw_line(dst, 36, y + 5, 30, y + 6, whisker_color());
+            draw_line(dst, 43, y + 4, 49, y + 3, whisker_color());
+            draw_line(dst, 43, y + 5, 49, y + 6, whisker_color());
+        }
+        return;
+    }
     if (coat->stripe) {
         fill_rect(dst, 39, y - 6, 40, y - 5, coat->stripe);
         put(dst, 36, y - 5, coat->stripe);
@@ -1607,7 +1655,7 @@ static void toon_body(Smooth *c) {
     if (coat->patch_a)
         sm_patch(c, 40.0f + 0.71f * b->brx, b->by - 0.25f * b->bry, 0.43f * b->brx, 0.42f * b->bry, 40.0f, b->by,
                  b->brx, b->bry, coat->patch_a);
-    sm_ellipse(c, 40.0f, b->chest[0], b->chest[1], b->chest[2], 0.0f, coat->chest);
+    if (b->chest[1] > 0.0f) sm_ellipse(c, 40.0f, b->chest[0], b->chest[1], b->chest[2], 0.0f, coat->chest);
     sm_noclip(c);
 }
 
@@ -1699,11 +1747,13 @@ static void toon_head(Smooth *c, int eyes, int look_x, int look_y, int smile) {
         }
     }
 
-    sm_ellipse(c, fx(37.7f), fy(22.9f), 3.0f * f, 2.5f * f, 0.0f, coat->muzzle);
-    sm_ellipse(c, fx(42.3f), fy(22.9f), 3.0f * f, 2.5f * f, 0.0f, coat->muzzle);
-    sm_ellipse(c, fx(40.0f), fy(24.0f), 2.4f * f, 1.9f * f, 0.0f, coat->muzzle);
+    if (!b->minimal) {
+        sm_ellipse(c, fx(37.7f), fy(22.9f), 3.0f * f, 2.5f * f, 0.0f, coat->muzzle);
+        sm_ellipse(c, fx(42.3f), fy(22.9f), 3.0f * f, 2.5f * f, 0.0f, coat->muzzle);
+        sm_ellipse(c, fx(40.0f), fy(24.0f), 2.4f * f, 1.9f * f, 0.0f, coat->muzzle);
+    }
 
-    c->alpha = smile ? 0.9f : 0.55f;
+    c->alpha = b->minimal ? 0.0f : smile ? 0.9f : 0.55f;
     sm_ellipse(c, b->small_face ? fx(31.0f) : edge + 4.8f, fy(21.3f), (smile ? 2.2f : 1.7f) * f, 1.0f * f, 0.0f,
                coat->blush);
     sm_ellipse(c, b->small_face ? fx(49.0f) : 80.0f - edge - 4.8f, fy(21.3f), (smile ? 2.2f : 1.7f) * f, 1.0f * f, 0.0f,
@@ -1727,8 +1777,11 @@ static void toon_head(Smooth *c, int eyes, int look_x, int look_y, int smile) {
         sm_curve(c, 40.0f, fy(22.5f), fx(40.7f), fy(23.6f), fx(42.0f), fy(22.8f), r, ink_or(coat->mouth));
     }
 
-    toon_eye(c, fx(33.0f) + look_x * 0.8f * f, fy(16.5f) + look_y * 0.8f * f, eyes, eye_iris(0), f);
-    toon_eye(c, fx(47.0f) + look_x * 0.8f * f, fy(16.5f) + look_y * 0.8f * f, eyes, eye_iris(1), f);
+    {
+        const float ey = b->big_eyes ? 15.6f : 16.5f, es = f * b->eye_scale;
+        toon_eye(c, fx(33.0f) + look_x * 0.8f * f, fy(ey) + look_y * 0.8f * f, eyes, eye_iris(0), es);
+        toon_eye(c, fx(47.0f) + look_x * 0.8f * f, fy(ey) + look_y * 0.8f * f, eyes, eye_iris(1), es);
+    }
 
     if (!whiskers_shown()) return;
     {

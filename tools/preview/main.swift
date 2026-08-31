@@ -249,6 +249,7 @@ func writeFigures(to dir: URL, scale: Int = 4) throws {
             if i == 3 { cat_set_coat(cat, Int32(CAT_COAT_SIAMESE)) }
             if i == 4 { cat_set_coat(cat, Int32(CAT_COAT_GREY_TABBY)) }
             if i == 6 { cat_set_coat(cat, Int32(CAT_COAT_CALICO)) }
+            if i == 7 { cat_set_coat(cat, Int32(CAT_COAT_BLACK)); cat_set_desk(cat, 0) }
             cat_mouse_move(cat, 0.5, 0.5)
             tick(cat, seconds: 0.5)
             cat_key(cat, 1, 1, 5.25, Int32(CAT_ROW_HOME))
