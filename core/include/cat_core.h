@@ -182,7 +182,7 @@ void cat_set_outline(CatState *cat, int outline);
 #define CAT_PART_PAD 5
 #define CAT_PART_LETTERS 6
 #define CAT_PART_COUNT 7
-#define CAT_EYE_COLORS 7      /* coat's, dark, yellow, green, blue, amber, odd (blue + amber) */
+#define CAT_EYE_COLORS 7      /* coat's, dark, yellow, green, blue, amber, odd (two random colours) */
 #define CAT_WHISKER_COLORS 6  /* coat's, dark, white, silver, gold, none */
 #define CAT_DESK_COLORS 6     /* wood, dark wood, white, grey, pink, mint */
 #define CAT_KEYBOARD_COLORS 6 /* slate, white, black, pink, mint, retro */
@@ -191,6 +191,10 @@ void cat_set_outline(CatState *cat, int outline);
 #define CAT_LETTER_COLORS 8   /* automatic, black, white, yellow, pink, blue, green, coat's */
 int cat_color_count(int part);
 void cat_set_color(CatState *cat, int part, int choice);
+
+/* Odd eyes (the last eye colour) are two random colours; this picks a new pair.
+   It also happens whenever odd eyes are chosen and when the cat is created. */
+void cat_shuffle_odd_eyes(CatState *cat);
 
 /* Render (CAT_WIDTH * scale) x (CAT_HEIGHT * scale) pixels, 4 bytes each:
    R, G, B, A (straight alpha), ready to show 1:1 on screen. */

@@ -514,6 +514,7 @@ void HandleCommand(UINT command) {
         if (choice < kColorParts[part].count) {
             g.colors[part] = choice;
             ApplyCatSettings();
+            if (part == CAT_PART_EYES && choice == CAT_EYE_COLORS - 1) cat_shuffle_odd_eyes(g.cat); // new odd eyes
             WriteSetting(ColorSettingName(part), static_cast<DWORD>(choice));
             Render();
         }
@@ -561,6 +562,7 @@ void HandleCommand(UINT command) {
         WriteSetting(L"BubbleMode", static_cast<DWORD>(g.bubbleMode));
         WriteSetting(L"LetterSize", static_cast<DWORD>(g.letterSize));
         WriteSetting(L"KeyIcons", g.keyIcons ? 1 : 0);
+        cat_shuffle_odd_eyes(g.cat);
         Render();
     } else if (command == kCmdDesk) {
         g.desk = !g.desk;

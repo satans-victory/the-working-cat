@@ -187,9 +187,14 @@ static const int COLOR_COUNTS[CAT_PART_COUNT] = {CAT_EYE_COLORS, CAT_WHISKER_COL
                                                  CAT_KEYBOARD_COLORS, CAT_MOUSE_COLORS, CAT_PAD_COLORS, CAT_LETTER_COLORS};
 
 /* Iris of an eye (0: plain dark eye); side 0 is on the viewer's left. */
+/* Odd eyes get two different colours from this list, picked at random. */
+static const uint32_t ODD_IRIS[8] = {0x6FB0E6u, 0xF0A23Cu, 0x8BC34Au, 0xE8D44Au,
+                                     0xD9773Au, 0xA98BE8u, 0x9FE6FFu, 0x3FBF8Fu};
+static uint32_t odd_iris[2] = {0x6FB0E6u, 0xF0A23Cu}; /* the pair being drawn */
+
 static uint32_t eye_iris(int side) {
     if (eye_choice == 0) return coat->iris;
-    if (eye_choice == CAT_EYE_COLORS - 1) return side == 0 ? EYE_IRIS[4] : EYE_IRIS[5];
+    if (eye_choice == CAT_EYE_COLORS - 1) return odd_iris[side ? 1 : 0];
     return EYE_IRIS[eye_choice];
 }
 
@@ -330,6 +335,7 @@ typedef struct {
     int figure;                   /* CAT_BODY_* */
     int no_desk;                  /* the desk is hidden: keyboard and mouse float */
     int lean;                     /* the cat leans sideways towards a far paw, pixels */
+    uint32_t odd_iris[2];         /* colours of odd eyes */
     int tail;
     int zzz;                      /* 0 awake, else number of Z's */
     PoseBubble bubbles[MAX_BUBBLES];
@@ -378,6 +384,7 @@ struct CatState {
     int no_desk;
     double mouse_hold, sleep_after; /* seconds; sleep_after 0 = never */
     float lean;
+    uint32_t odd_iris[2];
 
     Pose last_pose;
 };
@@ -1306,6 +1313,8 @@ static void use_colors(const Pose *p) {
     coat = &COATS[p->coat];
     eye_choice = p->colors[CAT_PART_EYES];
     whisker_choice = p->colors[CAT_PART_WHISKERS];
+    odd_iris[0] = p->odd_iris[0];
+    odd_iris[1] = p->odd_iris[1];
     letter_choice = p->colors[CAT_PART_LETTERS];
     desk_theme = &DESKS[p->colors[CAT_PART_DESK]];
     keyboard_theme = &KEYBOARDS[p->colors[CAT_PART_KEYBOARD]];
@@ -2153,6 +2162,8 @@ static void make_pose(const CatState *c, Pose *p) {
     p->figure = c->figure;
     p->no_desk = c->no_desk;
     p->lean = (int)floorf(c->lean + 0.5f);
+    p->odd_iris[0] = c->odd_iris[0];
+    p->odd_iris[1] = c->odd_iris[1];
     p->left_handed = c->left_handed;
     p->full = c->full_keyboard;
     p->mouse_x = (int)floorf(c->mouse_x + 0.5f);
@@ -2348,6 +2359,7 @@ CatState *cat_create(uint32_t seed) {
     c->letters = 2;
     c->cursor_x = c->cursor_y = 0.5f;
     c->next_blink = 2.0 + frand(c) * 3.0;
+    cat_shuffle_odd_eyes(c);
     snap_to_layout(c);
     return c;
 }
@@ -2448,9 +2460,18 @@ void cat_set_outline(CatState *c, int outline) {
 
 int cat_color_count(int part) { return part >= 0 && part < CAT_PART_COUNT ? COLOR_COUNTS[part] : 0; }
 
+void cat_shuffle_odd_eyes(CatState *c) {
+    int a = (int)(frand(c) * 8.0f) % 8, b = (a + 1 + (int)(frand(c) * 7.0f) % 7) % 8;
+    c->odd_iris[0] = ODD_IRIS[a];
+    c->odd_iris[1] = ODD_IRIS[b];
+}
+
 void cat_set_color(CatState *c, int part, int choice) {
     if (part < 0 || part >= CAT_PART_COUNT) return;
-    c->colors[part] = choice >= 0 && choice < COLOR_COUNTS[part] ? choice : 0;
+    choice = choice >= 0 && choice < COLOR_COUNTS[part] ? choice : 0;
+    if (part == CAT_PART_EYES && choice == CAT_EYE_COLORS - 1 && c->colors[part] != choice)
+        cat_shuffle_odd_eyes(c); /* new odd eyes every time they are chosen */
+    c->colors[part] = choice;
 }
 
 void cat_set_coat(CatState *c, int which) {

@@ -467,6 +467,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         letterSize = Int.random(in: 1...3)
         defaults.set(Bool.random(), forKey: "keyIcons")
         applyCatSettings()
+        cat_shuffle_odd_eyes(cat)
     }
 
     @objc private func toggleDesk() {
@@ -492,6 +493,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func chooseColor(_ sender: NSMenuItem) {
         defaults.set(sender.tag % 100, forKey: "color\(sender.tag / 100)")
         applyCatSettings()
+        if sender.tag == Int(CAT_PART_EYES) * 100 + Int(CAT_EYE_COLORS) - 1 { cat_shuffle_odd_eyes(cat) } // new odd eyes
     }
 
     @objc private func chooseKeyboard(_ sender: NSMenuItem) {
