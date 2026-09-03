@@ -1,130 +1,132 @@
 # The Working Cat
 
-![Шесть котиков с разными настройками](docs/preview-showcase.png)
+**English** · [Русский](README.ru.md)
 
-Котик, который сидит за своим маленьким столом поверх ваших окон и работает
-вместе с вами: стучит по своей клавиатуре, когда печатаете вы, двигает
-и кликает своей мышкой, когда это делаете вы. Стиль, фигура, окрас, контур
-и цвета настраиваются — выше шесть котиков из одной и той же программы.
+![Six cats with different settings](docs/preview-showcase.png)
 
-*A tiny cat that sits on your desktop and types, clicks and scrolls along
-with you — in many styles, figures and colours. macOS and Windows.*
+A little cat that sits at its own tiny desk on top of your windows and works
+along with you: it types on its keyboard when you type and moves and clicks
+its mouse when you do. Drawing style, figure, coat, outline and colours are
+all up to you — the six cats above are the same program. For macOS and
+Windows.
 
-## Что умеет
+## Features
 
-- Четыре стиля: мультяшный (гладкий, чёткий на любом экране), пиксельный,
-  «карандаш» (пастельные цвета и дрожащие карандашные линии) и неон
-  (тёмное стекло и светящиеся контуры).
+- Four drawing styles: cartoon (smooth and crisp on any screen), pixel art,
+  pencil sketch (pastel colours, wobbly pencil lines) and neon (dark glass
+  with glowing outlines).
 
-  ![Один котик в четырёх стилях](docs/preview-styles.png)
+  ![One cat in four styles](docs/preview-styles.png)
 
-- Восемь фигур: классический котик, пухляш, котёнок, изящный (большие уши,
-  маленькая голова), пушистый (воротник и кисточки на ушах), «как человек»
-  (сидит прямо и тянет руки к клавиатуре), сидящий по-кошачьи — на задних
-  лапах, передние лапки на клавишах — и глазастик: круглый котик с огромными
-  глазами и минималистичной мордочкой.
+- Eight figures: classic, chubby, kitten, slender (small head, tall ears),
+  fluffy (cheek ruff and ear tufts), upright (sits like a person and reaches
+  for the keyboard), sitting (on its haunches like a real cat, front paws on
+  the keys) and big-eyed (a round cat with huge eyes and a minimal face).
 
-  ![Восемь фигур котика](docs/preview-figures.png)
+  ![Eight figures](docs/preview-figures.png)
 
-- Восемь окрасов: рыжий, серый полосатый, чёрный, смокинг, белый,
-  сиамский, ванта-чёрный (чернее чёрного: поглощает весь свет, видны только
-  глаза) и трёхцветный.
+- Eight coats: ginger, grey tabby, black, tuxedo, white, Siamese,
+  Vantablack (blacker than black: it absorbs all light, only the eyes show)
+  and calico.
 
-  ![Восемь окрасов котика](docs/preview-coats.png)
+  ![Eight coats](docs/preview-coats.png)
 
-- Шесть стилей контура для любого стиля рисовки: обычный, тонкий,
-  толстый, «в цвет» (тёмный оттенок самой детали), «наклейка» (белая кайма
-  вокруг всего) и без контура.
+- Six outline styles for every drawing style: normal, thin, thick, tinted
+  (a darker shade of each part's own colour), sticker (a white border around
+  everything) and none.
 
-  ![Стили контура](docs/preview-outlines.png)
+  ![Outline styles](docs/preview-outlines.png)
 
-- «Случайный котик» в меню перемешивает всё, что меняет внешний вид:
-  стиль, фигуру, окрас, контур, цвета, клавиатуру, стол и показ клавиш.
-- Стол можно убрать — тогда клавиатура и мышка парят в воздухе.
-- Тонкие настройки: через сколько котик отпускает мышку (0,5–10 с) и через
-  сколько засыпает (10 с – 5 мин или никогда).
-- Отдельно выбираются цвета глаз (по окрасу, тёмные, жёлтые, зелёные,
-  голубые, янтарные или разные), усов (можно и без усов), стола,
-  клавиатуры, мышки и коврика — в меню «Цвета».
+- Separate colours for the eyes (the coat's, dark, yellow, green, blue,
+  amber or odd — a random pair every time), whiskers (or none), desk,
+  keyboard, mouse, mouse pad and letters, in the Colours menu.
+- **Random Cat** shuffles everything that changes how the cat looks: style,
+  figure, coat, outline, colours, keyboard, desk and key names.
+- The desk can be hidden; then the keyboard and mouse float in the air.
 
-- Печатает двумя лапками ту же клавишу, что и вы, и подсвечивает её: левые
-  клавиши — левой лапкой, правые — правой, пробел — по очереди. Клавиатура
-  стоит к котику, как у настоящего: пробел у его живота, Esc под его левой
-  лапой (то есть справа от нас).
-- Показывает названия нажатых клавиш, на выбор: облачками над головой
-  (набранное слово читается слева направо) или взлетающими буквами — каждая
-  вылетает из своей клавиши и постепенно растворяется. Можно и выключить.
-  Размер букв — от мелких до огромных, цвет — на выбор (в меню «Цвета»). Буквы — из текущей раскладки:
-  в русской котик пишет русские. Для служебных клавиш и пробела можно
-  включить значки вместо слов: ⇧ ⌘ ⌥ ⌃ ⏎ ⌫ ⇥ ⇪ ␣.
-- Клавиатура на выбор: упрощённая (крупные клавиши) или полная — все клавиши
-  ноутбучной раскладки, включая F-ряд и стрелки.
-- За мышку берётся, только когда вы ею пользуетесь, и через полторы секунды
-  покоя возвращается к клавиатуре. Котик — правша и держит мышку правой
-  лапой; в меню можно сделать его левшой.
-- Мышка ездит по коврику вслед за курсором — со стороны котика: ведёте курсор
-  вправо, и котик ведёт мышку вправо от себя. Кнопки и колёсико подсвечиваются
-  при кликах и прокрутке.
-- Если зажать кнопку мыши на макушке — котик жмурится и улыбается.
-- Следит глазами за курсором, моргает, а если вы долго ничего не делаете —
-  засыпает (Zzz) и просыпается от любого действия.
-- Перетаскивается мышью за стол или туловище; стиль, окрас, размер 2×–6×
-  (на Windows до 10×), клавиатура, левша, облачка и «поверх всех окон» — в меню
-  в меню-баре / трее или по правому клику на котике. Настройки запоминаются.
-- Не забирает фокус у ваших программ, клики по прозрачным местам проходят
-  насквозь.
+- Types the same key as you with both paws and lights it up: left-hand keys
+  with the left paw, right-hand keys with the right one, the space bar with
+  either. The keyboard faces the cat like a real one: the space bar next to
+  its tummy, Esc under its left paw (on our right).
+- A simple keyboard (big keys) or a full one with every key of a laptop
+  layout, F-keys and arrows included.
+- Takes the mouse only while you use it and soon goes back to the keyboard;
+  for a key on the mouse paw's side it lets go of the mouse for a moment and
+  presses it itself, and it leans towards a far-away mouse instead of
+  stretching. The cat is right-handed; the menu can make it left-handed.
+- The mouse follows the cursor from the cat's side of the desk: move the
+  cursor right and the cat moves the mouse to its right. Buttons and wheel
+  light up on clicks and scrolling.
+- Shows the names of pressed keys as clouds above its head (typed words read
+  left to right) or as flying letters, each rising from its key and melting
+  away — or not at all. Letters can be small to huge and any of several
+  colours, and come from the active keyboard layout (with a Russian layout
+  the cat writes Russian). Service keys and the space bar can show icons
+  instead of words: ⇧ ⌘ ⌥ ⌃ ⏎ ⌫ ⇥ ⇪ ␣.
+- Press and hold the top of its head to pet it: it closes its eyes and smiles.
+- Follows the cursor with its eyes, blinks, falls asleep (Zzz) when you are
+  away and wakes up at any input.
+- Fine tuning: how soon the cat lets go of the mouse (0.5–10 s) and falls
+  asleep (10 s – 5 min, or never).
+- Drag it by the desk or body. Everything is in the menu bar / tray menu or
+  on a right-click on the cat, and is remembered: size 2×–6× (up to 10× on
+  Windows), always on top, and all of the above.
+- Never takes the focus away from your apps; clicks on transparent parts go
+  through to what is below.
 
-## Как он себя ведёт
+## How it behaves
 
-Печатает, держит мышку и кликает, выпускает буквы, жмурится, когда гладят,
-и засыпает, когда вы отошли:
+Typing, holding and clicking the mouse, flying letters, being petted and
+sleeping when you are away:
 
-| Мультяшный | Пиксельный |
+| Cartoon | Pixel art |
 | --- | --- |
-| ![Мультяшный котик: печатает, кликает, гладят, спит](docs/preview-cartoon.png) | ![Пиксельный котик в тех же ситуациях](docs/preview.png) |
+| ![The cartoon cat typing, clicking, petted and asleep](docs/preview-cartoon.png) | ![The pixel cat in the same situations](docs/preview.png) |
 
-## Установка
+## Installation
 
-Готовые сборки появляются в артефактах GitHub Actions и в Releases.
+Ready-made builds are in the GitHub Actions artifacts and in Releases.
 
-### macOS (12 и новее)
+### macOS (12 or newer)
 
-1. Распакуйте `WorkingCat-macOS.zip` в «Программы».
-2. Приложение не подписано сертификатом Apple, поэтому при первом запуске
-   macOS его заблокирует: откройте «Системные настройки → Конфиденциальность
-   и безопасность» и нажмите «Всё равно открыть». Или в Терминале:
+1. Unzip `WorkingCat-macOS.zip` into Applications.
+2. The app is not signed with an Apple certificate, so macOS blocks it the
+   first time: open System Settings → Privacy & Security and click
+   "Open Anyway". Or in Terminal:
 
    ```bash
    xattr -dr com.apple.quarantine /Applications/WorkingCat.app
    ```
 
-3. Разрешите котику «Мониторинг ввода» — без этого он не видит клавиатуру
-   (мышь работает и так). Если разрешение выдано, а котик не реагирует на
-   клавиши, перезапустите его. Пока доступа нет, на клавиатуре котика висит
-   замочек. Если котик в списке включён, а замочек не пропадает, — это запись
-   от старой сборки: удалите её кнопкой «−» и добавьте котика заново («+»).
+3. Allow the cat Input Monitoring — without it the cat cannot see the
+   keyboard (the mouse works anyway). Until it has access, a padlock hangs on
+   the cat's keyboard. If the cat is switched on in the list but the padlock
+   stays, the entry is left over from an older build: choose "Allow Keyboard
+   Access…" in the cat's menu (or remove the entry with "−" and add the cat
+   again).
 
-### Windows (10 и 11)
+### Windows (10 and 11)
 
-Запустите `WorkingCat.exe` — котик появится в правом нижнем углу, а его
-иконка в трее. SmartScreen может предупредить о неизвестном издателе:
-«Подробнее → Выполнить в любом случае».
+Run `WorkingCat.exe` — the cat appears in the bottom right corner and its
+icon in the tray. SmartScreen may warn about an unknown publisher:
+"More info → Run anyway".
 
-Пока на экране активно окно программы, запущенной от администратора, Windows
-не показывает её ввод обычным программам, и котик в это время не реагирует.
+While a window of a program running as administrator is active, Windows does
+not show its input to ordinary programs, so the cat does not react then.
 
-## Сборка из исходников
+## Building from source
 
-**macOS** — нужны Command Line Tools (универсальная arm64 + x86_64 сборка — с Xcode):
+**macOS** — needs the Command Line Tools (a universal arm64 + x86_64 build
+needs Xcode):
 
 ```bash
 ./macos/build-app.sh
 ```
 
-Готовое приложение: `dist/WorkingCat.app`, архив: `dist/WorkingCat-macOS.zip`.
-С ключом `--install` приложение ещё и копируется в `~/Applications`.
+The app is `dist/WorkingCat.app`, the archive `dist/WorkingCat-macOS.zip`.
+With `--install` the app is also copied to `~/Applications`.
 
-**Windows** — CMake и Visual Studio 2022 (или Build Tools):
+**Windows** — CMake and Visual Studio 2022 (or the Build Tools):
 
 ```bash
 cmake -S . -B build -A x64
@@ -134,25 +136,26 @@ cmake -S . -B build -A x64
 cmake --build build --config Release
 ```
 
-Готовый файл: `build/Release/WorkingCat.exe`, без зависимостей.
+The result is `build/Release/WorkingCat.exe`, with no dependencies.
 
-## Как устроено
+## How it is built
 
-| Папка | Что внутри |
+| Folder | Contents |
 | --- | --- |
-| `core/` | Общее ядро на C: состояние котика, анимации, пиксельный (88×76) и мультяшный рендеры |
-| `macos/` | Приложение для macOS на Swift/AppKit |
-| `windows/` | Приложение для Windows на C++/Win32 |
-| `tools/` | Превью и иконки из ядра (`make-assets.sh`), коммиты (`commit.py`) |
+| `core/` | Shared C core: the cat's state, animation, figures, coats and every drawing style |
+| `macos/` | The macOS app in Swift/AppKit |
+| `windows/` | The Windows app in C++/Win32 |
+| `tools/` | Previews and icons rendered from the core (`make-assets.sh`), commits (`commit.py`) |
 
-Платформенные части только передают ядру события клавиатуры и мыши и выводят
-готовую картинку на экран, поэтому котик одинаково выглядит и ведёт себя на
-обеих системах.
+The cat is drawn entirely in code — ellipses, triangles and capsules, no
+image files. The platform parts only pass keyboard and mouse events to the
+core and put the finished picture on the screen, so the cat looks and
+behaves the same on both systems.
 
-## Планы
+## Plans
 
-- Автозапуск при входе в систему.
+- Start at login.
 
-## Лицензия
+## License
 
 [MIT](LICENSE)
