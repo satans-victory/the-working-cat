@@ -101,25 +101,26 @@ typedef struct {
     float eye_scale;              /* eye size in the smooth styles (1: classic) */
     int big_eyes;                 /* pixel style: big round eyes in the small face */
     int minimal;                  /* minimal face: no white muzzle, no blush */
+    float arm_len;                /* length of the upper arm and of the forearm */
 } BodyType;
 
 static const BodyType BODIES[CAT_BODY_COUNT] = {
     /* classic */
-    {17.0f, 15.0f, 11.6f, {25.0f, 13.0f, 28.0f, 1.5f, 37.0f, 8.0f}, {27.8f, 10.5f, 28.8f, 4.5f, 33.5f, 8.2f}, 38.0f, 14.0f, 12.0f, {33.5f, 6.5f, 5.5f}, 0.0f, 10.5f, 30.5f, {{50.0f, 35.0f}, {57.0f, 31.0f}, {61.5f, 24.5f}, {61.0f, 18.0f}}, 2.3f, 1.0f, 0, 0, 0, 0, 0, 60.0f, 12.0f, 7.0f, 7.5f, 2.6f, 3.2f, 1.0f, 0, 0},
+    {17.0f, 15.0f, 11.6f, {25.0f, 13.0f, 28.0f, 1.5f, 37.0f, 8.0f}, {27.8f, 10.5f, 28.8f, 4.5f, 33.5f, 8.2f}, 38.0f, 14.0f, 12.0f, {33.5f, 6.5f, 5.5f}, 0.0f, 10.5f, 30.5f, {{50.0f, 35.0f}, {57.0f, 31.0f}, {61.5f, 24.5f}, {61.0f, 18.0f}}, 2.3f, 1.0f, 0, 0, 0, 0, 0, 60.0f, 12.0f, 7.0f, 7.5f, 2.6f, 3.2f, 1.0f, 0, 0, 7.5f},
     /* chubby */
-    {18.0f, 16.5f, 12.0f, {24.5f, 13.5f, 27.5f, 4.5f, 35.5f, 9.5f}, {26.6f, 11.6f, 27.8f, 7.0f, 32.6f, 9.7f}, 38.5f, 17.5f, 13.0f, {34.0f, 8.0f, 6.0f}, 0.0f, 12.5f, 31.0f, {{52.0f, 36.0f}, {60.0f, 32.0f}, {64.5f, 25.0f}, {63.5f, 18.5f}}, 2.9f, 1.0f, 0, 0, 0, 0, 1, 63.0f, 12.0f, 7.0f, 7.5f, 2.6f, 3.2f, 1.0f, 0, 0},
+    {18.0f, 16.5f, 12.0f, {24.5f, 13.5f, 27.5f, 4.5f, 35.5f, 9.5f}, {26.6f, 11.6f, 27.8f, 7.0f, 32.6f, 9.7f}, 38.5f, 17.5f, 13.0f, {34.0f, 8.0f, 6.0f}, 0.0f, 12.5f, 31.0f, {{52.0f, 36.0f}, {60.0f, 32.0f}, {64.5f, 25.0f}, {63.5f, 18.5f}}, 2.9f, 1.0f, 0, 0, 0, 0, 1, 63.0f, 12.0f, 7.0f, 7.5f, 2.6f, 3.2f, 1.0f, 0, 0, 7.5f},
     /* kitten */
-    {19.0f, 15.5f, 13.0f, {24.0f, 15.0f, 25.5f, 1.0f, 35.5f, 8.5f}, {26.3f, 12.7f, 26.8f, 4.3f, 32.6f, 8.8f}, 40.5f, 11.0f, 10.0f, {37.0f, 5.0f, 4.5f}, 0.0f, 8.0f, 34.0f, {{47.0f, 39.0f}, {53.0f, 36.0f}, {56.5f, 30.0f}, {55.5f, 24.0f}}, 1.8f, 1.0f, 0, 0, 0, 0, 0, 58.0f, 10.0f, 7.0f, 7.5f, 2.6f, 3.2f, 1.0f, 0, 0},
+    {19.0f, 15.5f, 13.0f, {24.0f, 15.0f, 25.5f, 1.0f, 35.5f, 8.5f}, {26.3f, 12.7f, 26.8f, 4.3f, 32.6f, 8.8f}, 40.5f, 11.0f, 10.0f, {37.0f, 5.0f, 4.5f}, 0.0f, 8.0f, 34.0f, {{47.0f, 39.0f}, {53.0f, 36.0f}, {56.5f, 30.0f}, {55.5f, 24.0f}}, 1.8f, 1.0f, 0, 0, 0, 0, 0, 58.0f, 10.0f, 7.0f, 7.5f, 2.6f, 3.2f, 1.0f, 0, 0, 7.0f},
     /* slender */
-    {16.0f, 12.0f, 10.5f, {28.5f, 11.5f, 29.5f, -3.0f, 37.0f, 6.0f}, {30.0f, 9.2f, 30.4f, 0.6f, 34.8f, 6.3f}, 38.0f, 10.5f, 13.0f, {33.0f, 4.5f, 5.0f}, 0.0f, 8.0f, 30.0f, {{48.0f, 36.0f}, {55.0f, 33.0f}, {59.5f, 24.0f}, {57.5f, 13.0f}}, 1.9f, 0.84f, 1, 0, 0, 0, 0, 56.0f, 6.0f, 7.0f, 7.5f, 2.6f, 3.2f, 1.0f, 0, 0},
+    {16.0f, 12.0f, 10.5f, {28.5f, 11.5f, 29.5f, -3.0f, 37.0f, 6.0f}, {30.0f, 9.2f, 30.4f, 0.6f, 34.8f, 6.3f}, 38.0f, 10.5f, 13.0f, {33.0f, 4.5f, 5.0f}, 0.0f, 8.0f, 30.0f, {{48.0f, 36.0f}, {55.0f, 33.0f}, {59.5f, 24.0f}, {57.5f, 13.0f}}, 1.9f, 0.84f, 1, 0, 0, 0, 0, 56.0f, 6.0f, 7.0f, 7.5f, 2.6f, 3.2f, 1.0f, 0, 0, 8.0f},
     /* fluffy */
-    {17.0f, 15.5f, 11.6f, {25.0f, 13.0f, 28.0f, 1.5f, 37.0f, 8.0f}, {27.8f, 10.5f, 28.8f, 4.5f, 33.5f, 8.2f}, 38.0f, 16.0f, 12.5f, {33.5f, 8.0f, 6.0f}, 0.0f, 11.0f, 30.5f, {{50.0f, 35.0f}, {57.0f, 31.0f}, {61.5f, 24.5f}, {61.0f, 18.0f}}, 3.3f, 1.0f, 0, 0, 0, 1, 0, 62.0f, 11.0f, 7.0f, 7.5f, 2.6f, 3.2f, 1.0f, 0, 0},
+    {17.0f, 15.5f, 11.6f, {25.0f, 13.0f, 28.0f, 1.5f, 37.0f, 8.0f}, {27.8f, 10.5f, 28.8f, 4.5f, 33.5f, 8.2f}, 38.0f, 16.0f, 12.5f, {33.5f, 8.0f, 6.0f}, 0.0f, 11.0f, 30.5f, {{50.0f, 35.0f}, {57.0f, 31.0f}, {61.5f, 24.5f}, {61.0f, 18.0f}}, 3.3f, 1.0f, 0, 0, 0, 1, 0, 62.0f, 11.0f, 7.0f, 7.5f, 2.6f, 3.2f, 1.0f, 0, 0, 7.5f},
     /* upright: sits on its bottom like a person, arms forward */
-    {10.0f, 9.5f, 8.0f, {32.0f, 7.0f, 33.5f, -0.5f, 38.0f, 3.5f}, {33.2f, 5.9f, 33.9f, 1.9f, 36.6f, 4.1f}, 30.0f, 8.0f, 12.5f, {23.0f, 3.8f, 4.5f}, 5.2f, 5.5f, 20.0f, {{46.0f, 41.0f}, {53.0f, 40.0f}, {57.0f, 34.0f}, {55.5f, 28.0f}}, 2.0f, 0.6f, 0, 1, 1, 0, 0, 51.0f, -2.0f, 5.5f, 7.5f, 2.1f, 2.7f, 1.0f, 0, 0},
+    {10.0f, 9.5f, 8.0f, {32.0f, 7.0f, 33.5f, -0.5f, 38.0f, 3.5f}, {33.2f, 5.9f, 33.9f, 1.9f, 36.6f, 4.1f}, 30.0f, 8.0f, 12.5f, {23.0f, 3.8f, 4.5f}, 5.2f, 5.5f, 20.0f, {{46.0f, 41.0f}, {53.0f, 40.0f}, {57.0f, 34.0f}, {55.5f, 28.0f}}, 2.0f, 0.6f, 0, 1, 1, 0, 0, 51.0f, -2.0f, 5.5f, 7.5f, 2.1f, 2.7f, 1.0f, 0, 0, 12.5f},
     /* natural: a cat sitting on its haunches at the back of the desk, front paws reaching the keyboard */
-    {9.0f, 10.5f, 8.5f, {30.5f, 5.5f, 32.0f, -2.5f, 37.5f, 1.5f}, {31.8f, 4.1f, 32.4f, -0.2f, 36.1f, 2.0f}, 23.0f, 7.0f, 9.0f, {21.0f, 4.0f, 5.0f}, 6.8f, 3.2f, 25.0f, {{47.0f, 35.0f}, {53.0f, 36.0f}, {57.5f, 33.0f}, {58.0f, 27.0f}}, 2.0f, 0.7f, 0, 1, 1, 0, 0, 51.0f, -4.0f, 6.5f, 7.5f, 2.0f, 2.6f, 1.0f, 0, 0},
+    {9.0f, 10.5f, 8.5f, {30.5f, 5.5f, 32.0f, -2.5f, 37.5f, 1.5f}, {31.8f, 4.1f, 32.4f, -0.2f, 36.1f, 2.0f}, 23.0f, 7.0f, 9.0f, {21.0f, 4.0f, 5.0f}, 6.8f, 3.2f, 25.0f, {{47.0f, 35.0f}, {53.0f, 36.0f}, {57.5f, 33.0f}, {58.0f, 27.0f}}, 2.0f, 0.7f, 0, 1, 1, 0, 0, 51.0f, -4.0f, 6.5f, 7.5f, 2.0f, 2.6f, 1.0f, 0, 0, 11.0f},
     /* round: a whole round cat with big round eyes and a minimal face */
-    {12.0f, 11.0f, 9.5f, {31.0f, 7.0f, 32.5f, -1.0f, 38.0f, 3.5f}, {32.2f, 5.7f, 32.9f, 1.4f, 36.6f, 3.9f}, 28.0f, 10.5f, 11.5f, {0.0f, 0.0f, 0.0f}, 7.0f, 4.5f, 25.0f, {{47.0f, 38.0f}, {55.0f, 37.0f}, {60.0f, 32.0f}, {62.0f, 25.0f}}, 1.9f, 0.75f, 0, 1, 1, 0, 0, 53.0f, -2.0f, 5.5f, 7.0f, 2.3f, 2.9f, 1.6f, 1, 1},
+    {12.0f, 11.0f, 9.5f, {31.0f, 7.0f, 32.5f, -1.0f, 38.0f, 3.5f}, {32.2f, 5.7f, 32.9f, 1.4f, 36.6f, 3.9f}, 28.0f, 10.5f, 11.5f, {0.0f, 0.0f, 0.0f}, 7.0f, 4.5f, 25.0f, {{47.0f, 38.0f}, {55.0f, 37.0f}, {60.0f, 32.0f}, {62.0f, 25.0f}}, 1.9f, 0.75f, 0, 1, 1, 0, 0, 53.0f, -2.0f, 5.5f, 7.0f, 2.3f, 2.9f, 1.6f, 1, 1, 10.5f},
 };
 
 /* The figure being drawn (set by the renderers). */
@@ -245,8 +246,8 @@ static const float HOME_X[2] = {9.25f, 4.25f};
 #define HOVER_TIME 0.3      /* seconds a paw hovers over the key it just released */
 #define MOUSE_HOLD 1.5      /* default: seconds a paw keeps the mouse after it stops */
 #define GRIP_DISTANCE 3.0f  /* the mouse moves once the paw is this close to it */
-#define REACH 11.0f         /* sideways reach of a paw before the cat has to lean */
-#define MAX_LEAN 9.0f       /* how far the cat leans towards a far paw */
+#define REACH 1.3f          /* sideways reach of a paw before the cat leans, in arm segments */
+#define MAX_LEAN 11.0f      /* how far the cat leans towards a far paw */
 #define SLEEP_AFTER 30.0    /* default: seconds without input before the cat dozes off */
 #define PET_AFTERGLOW 0.6   /* seconds the cat keeps smiling after being petted */
 #define MAX_BUBBLES 16
@@ -1162,30 +1163,34 @@ static void mirror(Rect *r) {
 
 static Layout make_layout(int left_handed, int full, int figure) {
     Layout L;
+    int center;
     L.full = full;
     L.keyboard.y0 = L.pad.y0 = DEVICE_Y0;
     L.keyboard.y1 = L.pad.y1 = DEVICE_Y1;
-    /* Right-handed: the keyboard is right in front of the cat, the mouse pad on
-       the cat's right, which is the viewer's left. */
-    L.cat_ox = 52 - CAT_CENTER_X;
+    /* Right-handed: the keyboard is in front of the cat, the mouse pad right
+       next to it on the cat's right, which is the viewer's left. The cat sits
+       a little towards the mouse, so that its paw does not have to go far. */
     if (full) {
-        L.pad.x0 = 2;
-        L.pad.x1 = 25;
+        center = 48;
+        L.pad.x0 = 9;
+        L.pad.x1 = 26;
         L.keyboard.x0 = 28;
         L.keyboard.x1 = 75;
         L.keys_w = 44;
     } else {
-        L.pad.x0 = 4;
-        L.pad.x1 = 31;
+        center = 49;
+        L.pad.x0 = 14;
+        L.pad.x1 = 33;
         L.keyboard.x0 = 36;
         L.keyboard.x1 = 68;
         L.keys_w = 29;
     }
+    L.cat_ox = center - CAT_CENTER_X;
     L.mouse_paw = PAW_RIGHT;
     if (left_handed) { /* everything mirrored */
         mirror(&L.pad);
         mirror(&L.keyboard);
-        L.cat_ox = (SCENE_W - 52) - CAT_CENTER_X;
+        L.cat_ox = (SCENE_W - center) - CAT_CENTER_X;
         L.mouse_paw = PAW_LEFT;
     }
     L.shoulder_x[PAW_RIGHT] = CAT_CENTER_X - BODIES[figure].shoulder_dx + L.cat_ox;
@@ -1226,7 +1231,7 @@ static void key_paw(const Layout *L, int slot, int mode, float *x, float *y) {
 
 static void mouse_home(const Layout *L, float *x, float *travel) {
     *x = (L->pad.x0 + L->pad.x1) * 0.5f;
-    *travel = (float)(L->pad.x1 - L->pad.x0 - 16);
+    *travel = (float)(L->pad.x1 - L->pad.x0 - 12);
 }
 
 static void draw_keyboard(Image *dst, Image *layer, const Layout *L, const uint32_t *lit) {
@@ -1279,9 +1284,34 @@ static void draw_mouse(Image *dst, Image *layer, const Layout *L, const Pose *p)
     put(dst, mx, my + 5, C_OUT);
 }
 
-static void draw_arm(Image *dst, Image *layer, float sx, float sy, int px, int py) {
+/* Where the elbow of an arm from the shoulder (sx, sy) to the paw (px, py) is:
+   two segments of the figure's arm length, the elbow bent outwards (side is
+   -1 for the viewer's left arm, +1 for the right one). A paw further than
+   both segments together just gets a straight arm. */
+static void elbow_of(float sx, float sy, float px, float py, float side, float *ex, float *ey) {
+    const float seg = body->arm_len;
+    float dx = px - sx, dy = py - sy, d = sqrtf(dx * dx + dy * dy), h, nx, ny;
+    *ex = sx + dx * 0.5f;
+    *ey = sy + dy * 0.5f;
+    if (d < 0.01f || d >= 2.0f * seg) return;
+    h = sqrtf(seg * seg - d * d * 0.25f);
+    if (h > seg * 0.35f) h = seg * 0.35f; /* a paw close in comes towards us rather than out */
+    nx = -dy / d;
+    ny = dx / d;
+    if (nx * side + ny * 0.25f < 0.0f) { /* outwards and a little down */
+        nx = -nx;
+        ny = -ny;
+    }
+    *ex += nx * h;
+    *ey += ny * h;
+}
+
+static void draw_arm(Image *dst, Image *layer, float sx, float sy, int px, int py, float side) {
+    float ex, ey;
+    elbow_of(sx, sy, px + 0.5f, py + 0.5f, side, &ex, &ey);
     clear(layer);
-    fill_capsule(layer, sx, sy, px + 0.5f, py + 0.5f, body->arm_r, coat->leg);
+    fill_capsule(layer, sx, sy, ex, ey, body->arm_r, coat->leg);
+    fill_capsule(layer, ex, ey, px + 0.5f, py + 0.5f, body->arm_r, coat->leg);
     fill_ellipse(layer, px + 0.5f, py + 0.5f, body->paw_r, body->paw_r * 0.94f, coat->paw);
     composite(dst, layer, coat->outline);
     put(dst, px - 1, py + 2, coat->outline);
@@ -1884,12 +1914,16 @@ static void toon_mouse(Smooth *c, const Layout *L, const Pose *p) {
              my + 4.4f + (p->wheel == 2 ? 0.5f : 0.0f), 0.35f, 0.0f, wheel);
 }
 
-static void toon_arm(Smooth *c, float sx, float sy, int px, int py) {
+static void toon_arm(Smooth *c, float sx, float sy, int px, int py, float side) {
     const float x = px + 0.5f, y = py + 0.5f, ar = body->arm_r, pr = body->paw_r, k = pr / 3.2f;
     const uint32_t toes = coat->paw == coat->leg ? ink_or(coat->whisker) : INK;
-    sm_capsule(c, sx, sy, x, y, ar, c->ow, INK);
+    float ex, ey;
+    elbow_of(sx, sy, x, y, side, &ex, &ey);
+    sm_capsule(c, sx, sy, ex, ey, ar, c->ow, INK);
+    sm_capsule(c, ex, ey, x, y, ar, c->ow, INK);
     sm_ellipse(c, x, y, pr, pr * 0.94f, c->ow, INK);
-    sm_capsule(c, sx, sy, x, y, ar, 0.0f, coat->leg);
+    sm_capsule(c, sx, sy, ex, ey, ar, 0.0f, coat->leg);
+    sm_capsule(c, ex, ey, x, y, ar, 0.0f, coat->leg);
     sm_ellipse(c, x, y, pr, pr * 0.94f, 0.0f, coat->paw);
     sm_capsule(c, x - 0.95f * k, y + 1.4f * k, x - 1.05f * k, y + 2.6f * k, 0.18f, 0.0f, toes);
     sm_capsule(c, x + 0.95f * k, y + 1.4f * k, x + 1.05f * k, y + 2.6f * k, 0.18f, 0.0f, toes);
@@ -2050,7 +2084,7 @@ static void render_cartoon(const Pose *p, Smooth *c) {
     toon_keyboard(c, &L, p->keys);
     toon_mouse(c, &L, p);
     part_colors(c, coat->fur, coat->outline);
-    for (i = 0; i < 2; i++) toon_arm(c, L.shoulder_x[i], L.shoulder_y, p->paw_x[i], p->paw_y[i]);
+    for (i = 0; i < 2; i++) toon_arm(c, L.shoulder_x[i], L.shoulder_y, p->paw_x[i], p->paw_y[i], i == PAW_RIGHT ? -1.0f : 1.0f);
     c->ink = C_OUT;
     c->neon = 0xFFD25Cu;
     if (p->blocked) toon_lock(c, (L.keyboard.x0 + L.keyboard.x1) * 0.5f - 3.0f, (float)DEVICE_Y1 - 6.0f);
@@ -2245,7 +2279,8 @@ static void render_pose(const Pose *p, Image *canvas) {
     if (!body->sits && !p->no_desk) draw_desk(canvas, &layer);
     draw_keyboard(canvas, &layer, &L, p->keys);
     draw_mouse(canvas, &layer, &L, p);
-    for (i = 0; i < 2; i++) draw_arm(canvas, &layer, L.shoulder_x[i], L.shoulder_y, p->paw_x[i], p->paw_y[i]);
+    for (i = 0; i < 2; i++)
+        draw_arm(canvas, &layer, L.shoulder_x[i], L.shoulder_y, p->paw_x[i], p->paw_y[i], i == PAW_RIGHT ? -1.0f : 1.0f);
     if (p->blocked) draw_lock(canvas, &layer, (L.keyboard.x0 + L.keyboard.x1) / 2 - 3, DEVICE_Y1 - 6);
 
     if (p->zzz) {
@@ -2571,7 +2606,7 @@ void cat_look_at(CatState *c, float dx, float dy) {
 
 int cat_tick(CatState *c, double dt) {
     int i, n, changed;
-    float tx, ty, gx, gy, over;
+    float tx, ty, gx, gy, over, reach_max;
     Layout L = layout_of(c);
     int on_mouse;
     Pose pose;
@@ -2595,6 +2630,7 @@ int cat_tick(CatState *c, double dt) {
 
     on_mouse = mouse_mode(c);
     over = 0.0f;
+    reach_max = REACH * BODIES[c->figure].arm_len;
     for (i = 0; i < 2; i++) {
         Paw *paw = &c->paws[i];
         const HeldKey *k = latest_key_of(c, i);
@@ -2612,8 +2648,8 @@ int cat_tick(CatState *c, double dt) {
         approach(&paw->y, ty, dt, 28.0f);
         /* how much further than its comfortable reach the paw has to go */
         reach = tx - L.shoulder_x[i];
-        if (reach > REACH) over += reach - REACH;
-        else if (reach < -REACH) over += reach + REACH;
+        if (reach > reach_max) over += reach - reach_max;
+        else if (reach < -reach_max) over += reach + reach_max;
     }
     /* lean towards a far paw so that arms do not stretch like rubber */
     if (over > MAX_LEAN) over = MAX_LEAN;
