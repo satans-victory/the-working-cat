@@ -34,8 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { defaults.set(newValue, forKey: "leftHanded") }
     }
 
-    private static let mouseHolds: [Double] = [0.5, 1, 1.5, 3, 5, 10]
-    private static let sleepAfters: [Double] = [10, 30, 60, 300, 0] // 0 = never
+    static let mouseHoldRange: ClosedRange<Double> = 0.1...60
+    static let sleepAfterRange: ClosedRange<Double> = 5...3600 // or 0 = never
 
     private var mouseHold: Double {
         get { defaults.object(forKey: "mouseHold") as? Double ?? 1.5 }
@@ -389,27 +389,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         bubblesItem.submenu = bubblesMenu
         menu.addItem(bubblesItem)
 
-        let tuningMenu = NSMenu()
-        for (title, values, current, action) in [
-            (Strings.mouseHold, Self.mouseHolds, mouseHold, #selector(chooseMouseHold(_:))),
-            (Strings.sleepAfter, Self.sleepAfters, sleepAfter, #selector(chooseSleepAfter(_:))),
-        ] {
-            let choices = NSMenu()
-            for (index, value) in values.enumerated() {
-                let item = NSMenuItem(title: value == 0 ? Strings.never : Strings.seconds(value), action: action,
-                                      keyEquivalent: "")
-                item.target = self
-                item.tag = index
-                item.state = value == current ? .on : .off
-                choices.addItem(item)
-            }
-            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-            item.submenu = choices
-            tuningMenu.addItem(item)
-        }
-        let tuningItem = NSMenuItem(title: Strings.tuning, action: nil, keyEquivalent: "")
-        tuningItem.submenu = tuningMenu
-        menu.addItem(tuningItem)
+        menu.addItem(withTitle: Strings.tuningItem, action: #selector(openTuning), keyEquivalent: "").target = self
 
         let topItem = menu.addItem(withTitle: Strings.alwaysOnTop, action: #selector(toggleOnTop), keyEquivalent: "")
         topItem.target = self
@@ -440,14 +420,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         applyCatSettings()
     }
 
-    @objc private func chooseMouseHold(_ sender: NSMenuItem) {
-        mouseHold = Self.mouseHolds[sender.tag]
-        applyCatSettings()
-    }
+    /// Fine tuning: the user types their own numbers within the ranges.
+    @objc private func openTuning() {
+        func field(_ value: Double) -> NSTextField {
+            let field = NSTextField(string: Strings.number(value))
+            field.alignment = .right
+            field.widthAnchor.constraint(equalToConstant: 72).isActive = true
+            return field
+        }
+        let hold = field(mouseHold), sleep = field(sleepAfter)
+        let grid = NSGridView(views: [
+            [NSTextField(labelWithString: Strings.mouseHold), hold, NSTextField(labelWithString: Strings.mouseHoldRange)],
+            [NSTextField(labelWithString: Strings.sleepAfter), sleep, NSTextField(labelWithString: Strings.sleepAfterRange)],
+        ])
+        grid.rowSpacing = 8
+        grid.columnSpacing = 8
+        grid.rowAlignment = .firstBaseline
+        grid.frame = NSRect(origin: .zero, size: grid.fittingSize)
 
-    @objc private func chooseSleepAfter(_ sender: NSMenuItem) {
-        sleepAfter = Self.sleepAfters[sender.tag]
-        applyCatSettings()
+        NSApp.activate(ignoringOtherApps: true)
+        var problem: String?
+        while true {
+            let alert = NSAlert()
+            alert.messageText = Strings.tuning
+            alert.informativeText = problem ?? Strings.tuningHint
+            if problem != nil { alert.alertStyle = .warning }
+            alert.accessoryView = grid
+            alert.addButton(withTitle: Strings.ok)
+            alert.addButton(withTitle: Strings.cancel)
+            alert.window.initialFirstResponder = hold
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            guard let newHold = Strings.parseNumber(hold.stringValue), Self.mouseHoldRange.contains(newHold) else {
+                problem = Strings.mouseHoldError
+                continue
+            }
+            guard let newSleep = Strings.parseNumber(sleep.stringValue),
+                  newSleep == 0 || Self.sleepAfterRange.contains(newSleep) else {
+                problem = Strings.sleepAfterError
+                continue
+            }
+            mouseHold = newHold
+            sleepAfter = newSleep
+            applyCatSettings()
+            return
+        }
     }
 
     /// Everything about the cat's looks at random: style, figure, coat, outline,

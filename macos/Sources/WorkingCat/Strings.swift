@@ -23,13 +23,27 @@ enum Strings {
                          pick("Pencil Sketch", "Карандаш"), pick("Neon", "Неон")]
     static let desk = pick("Show Desk", "Показывать стол")
     static let tuning = pick("Fine Tuning", "Тонкие настройки")
-    static let mouseHold = pick("Let Go of the Mouse After", "Отпускать мышь через")
-    static let sleepAfter = pick("Fall Asleep After", "Засыпать через")
-    static let never = pick("Never", "Никогда")
-    static func seconds(_ value: Double) -> String {
-        let number = value == value.rounded() ? String(Int(value)) : String(value).replacingOccurrences(of: ".", with: russian ? "," : ".")
-        if value >= 60 { return "\(Int(value / 60)) " + pick("min", "мин") }
-        return number + " " + pick("s", "с")
+    static let tuningItem = pick("Fine Tuning…", "Тонкие настройки…")
+    static let tuningHint = pick("Any numbers within the ranges, fractions too.",
+                                 "Любые числа из диапазона, можно дробные.")
+    static let mouseHold = pick("Let go of the mouse after, s", "Отпускать мышь через, с")
+    static let mouseHoldRange = pick("0.1 – 60", "0,1 – 60")
+    static let mouseHoldError = pick("Let go of the mouse: enter a number from 0.1 to 60.",
+                                     "Отпускать мышь: введите число от 0,1 до 60.")
+    static let sleepAfter = pick("Fall asleep after, s", "Засыпать через, с")
+    static let sleepAfterRange = pick("5 – 3600, 0 = never", "5 – 3600, 0 — никогда")
+    static let sleepAfterError = pick("Fall asleep: enter 0 (never) or a number from 5 to 3600.",
+                                      "Засыпать: введите 0 (никогда) или число от 5 до 3600.")
+    static let ok = pick("OK", "ОК")
+    static let cancel = pick("Cancel", "Отмена")
+    /// A number the way people write it here: "1.5" or "1,5", no trailing zeros.
+    static func number(_ value: Double) -> String {
+        let text = value == value.rounded() ? String(Int(value)) : String(format: "%g", value)
+        return russian ? text.replacingOccurrences(of: ".", with: ",") : text
+    }
+    /// Reads a number typed with either a dot or a comma.
+    static func parseNumber(_ text: String) -> Double? {
+        Double(text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
     }
     static let figure = pick("Figure", "Фигура")
     /// In the order of CAT_BODY_*.

@@ -58,8 +58,7 @@ enum Command : UINT {
     kCmdKeyIcons = 240,
     kCmdDesk = 241,
     kCmdRandomCat = 242,
-    kCmdMouseHoldBase = 250, // + index into kMouseHolds
-    kCmdSleepBase = 260,     // + index into kSleepAfters
+    kCmdTuning = 250,
     kCmdStyleBase = 210, // + CAT_STYLE_*
     kCmdCoatBase = 300,  // + CAT_COAT_*
     kCmdColorBase = 400,   // + part * 20 + choice
@@ -68,8 +67,9 @@ enum Command : UINT {
 };
 
 // Fine tuning choices.
-constexpr int kMouseHolds[] = {500, 1000, 1500, 3000, 5000, 10000}; // milliseconds
-constexpr int kSleepAfters[] = {10, 30, 60, 300, 0};                // seconds, 0 = never
+// Fine tuning ranges: let go of the mouse after 0.1..60 s, fall asleep after 5..3600 s or never (0).
+constexpr double kMouseHoldMin = 0.1, kMouseHoldMax = 60.0;
+constexpr double kSleepAfterMin = 5.0, kSleepAfterMax = 3600.0;
 
 // Colour choices per part, in the core's order (see CAT_PART_* in cat_core.h).
 struct ColorPart {
@@ -482,6 +482,76 @@ const wchar_t *ColorSettingName(int part) {
     return names[part];
 }
 
+// A number the way people write it here: "1.5" or "1,5", no trailing zeros.
+void SetNumber(HWND dialog, int id, double value) {
+    wchar_t text[32];
+    swprintf(text, 32, L"%g", value);
+    if (g.russian)
+        for (wchar_t *c = text; *c; ++c)
+            if (*c == L'.') *c = L',';
+    SetDlgItemTextW(dialog, id, text);
+}
+
+// Reads a number typed with either a dot or a comma; false if it is not a number.
+bool GetNumber(HWND dialog, int id, double *value) {
+    wchar_t text[32] = {};
+    GetDlgItemTextW(dialog, id, text, 32);
+    for (wchar_t *c = text; *c; ++c)
+        if (*c == L',') *c = L'.';
+    wchar_t *end = nullptr;
+    *value = std::wcstod(text, &end);
+    while (end && (*end == L' ' || *end == L'\t')) ++end;
+    return end != text && end && *end == 0 && std::isfinite(*value);
+}
+
+// Fine tuning: the user types their own numbers within the ranges.
+INT_PTR CALLBACK TuningDialog(HWND dialog, UINT message, WPARAM wparam, LPARAM) {
+    switch (message) {
+    case WM_INITDIALOG:
+        SetWindowTextW(dialog, Text(L"Fine tuning", L"Тонкие настройки"));
+        SetDlgItemTextW(dialog, IDC_HOLD_LABEL, Text(L"Let go of the mouse after, s", L"Отпускать мышь через, с"));
+        SetDlgItemTextW(dialog, IDC_HOLD_RANGE, Text(L"0.1 \u2013 60", L"0,1 \u2013 60"));
+        SetDlgItemTextW(dialog, IDC_SLEEP_LABEL, Text(L"Fall asleep after, s", L"Засыпать через, с"));
+        SetDlgItemTextW(dialog, IDC_SLEEP_RANGE, Text(L"5 \u2013 3600, 0 = never", L"5 \u2013 3600, 0 \u2014 никогда"));
+        SetDlgItemTextW(dialog, IDC_HINT, Text(L"Any numbers within the ranges, fractions too.",
+                                               L"Любые числа из диапазона, можно дробные."));
+        SetDlgItemTextW(dialog, IDCANCEL, Text(L"Cancel", L"Отмена"));
+        SetNumber(dialog, IDC_HOLD, g.mouseHoldMs / 1000.0);
+        SetNumber(dialog, IDC_SLEEP, static_cast<double>(g.sleepAfterS));
+        SetForegroundWindow(dialog);
+        return TRUE;
+    case WM_COMMAND:
+        if (LOWORD(wparam) == IDOK) {
+            double hold = 0.0, sleep = 0.0;
+            if (!GetNumber(dialog, IDC_HOLD, &hold) || hold < kMouseHoldMin || hold > kMouseHoldMax) {
+                MessageBoxW(dialog, Text(L"Let go of the mouse: enter a number from 0.1 to 60.",
+                                         L"Отпускать мышь: введите число от 0,1 до 60."),
+                            Text(L"Fine tuning", L"Тонкие настройки"), MB_OK | MB_ICONWARNING);
+                SetFocus(GetDlgItem(dialog, IDC_HOLD));
+                return TRUE;
+            }
+            if (!GetNumber(dialog, IDC_SLEEP, &sleep) ||
+                (sleep != 0.0 && (sleep < kSleepAfterMin || sleep > kSleepAfterMax))) {
+                MessageBoxW(dialog, Text(L"Fall asleep: enter 0 (never) or a number from 5 to 3600.",
+                                         L"Засыпать: введите 0 (никогда) или число от 5 до 3600."),
+                            Text(L"Fine tuning", L"Тонкие настройки"), MB_OK | MB_ICONWARNING);
+                SetFocus(GetDlgItem(dialog, IDC_SLEEP));
+                return TRUE;
+            }
+            g.mouseHoldMs = static_cast<int>(std::lround(hold * 1000.0));
+            g.sleepAfterS = static_cast<int>(std::lround(sleep));
+            EndDialog(dialog, IDOK);
+            return TRUE;
+        }
+        if (LOWORD(wparam) == IDCANCEL) {
+            EndDialog(dialog, IDCANCEL);
+            return TRUE;
+        }
+        break;
+    }
+    return FALSE;
+}
+
 void HandleCommand(UINT command) {
     if (command > kCmdScaleBase && command < kCmdTopmost) {
         const int scale = static_cast<int>(command - kCmdScaleBase);
@@ -528,14 +598,12 @@ void HandleCommand(UINT command) {
         ApplyCatSettings();
         WriteSetting(L"Style", static_cast<DWORD>(g.style));
         Render();
-    } else if (command >= kCmdMouseHoldBase && command < kCmdMouseHoldBase + std::size(kMouseHolds)) {
-        g.mouseHoldMs = kMouseHolds[command - kCmdMouseHoldBase];
-        ApplyCatSettings();
-        WriteSetting(L"MouseHoldMs", static_cast<DWORD>(g.mouseHoldMs));
-    } else if (command >= kCmdSleepBase && command < kCmdSleepBase + std::size(kSleepAfters)) {
-        g.sleepAfterS = kSleepAfters[command - kCmdSleepBase];
-        ApplyCatSettings();
-        WriteSetting(L"SleepAfterS", static_cast<DWORD>(g.sleepAfterS));
+    } else if (command == kCmdTuning) {
+        if (DialogBoxParamW(g.instance, MAKEINTRESOURCEW(IDD_TUNING), g.hwnd, TuningDialog, 0) == IDOK) {
+            ApplyCatSettings();
+            WriteSetting(L"MouseHoldMs", static_cast<DWORD>(g.mouseHoldMs));
+            WriteSetting(L"SleepAfterS", static_cast<DWORD>(g.sleepAfterS));
+        }
     } else if (command == kCmdRandomCat) {
         // Everything about the cat's looks at random; hand, size and timings stay.
         static std::mt19937 rng{std::random_device{}()};
@@ -677,26 +745,7 @@ void ShowMenu() {
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(colorsMenu), Text(L"Colours", L"Цвета"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(keyboardMenu), Text(L"Keyboard", L"Клавиатура"));
     AppendMenuW(menu, MF_STRING | (g.desk ? MF_CHECKED : MF_UNCHECKED), kCmdDesk, Text(L"Show desk", L"Показывать стол"));
-    {
-        HMENU tuning = CreatePopupMenu(), hold = CreatePopupMenu(), sleep = CreatePopupMenu();
-        for (size_t i = 0; i < std::size(kMouseHolds); ++i) {
-            wchar_t label[32];
-            swprintf(label, 32, L"%g %ls", kMouseHolds[i] / 1000.0, Text(L"s", L"с"));
-            AppendMenuW(hold, MF_STRING | (kMouseHolds[i] == g.mouseHoldMs ? MF_CHECKED : MF_UNCHECKED),
-                        kCmdMouseHoldBase + i, label);
-        }
-        for (size_t i = 0; i < std::size(kSleepAfters); ++i) {
-            wchar_t label[32];
-            const int v = kSleepAfters[i];
-            if (v == 0) swprintf(label, 32, L"%ls", Text(L"Never", L"Никогда"));
-            else if (v >= 60) swprintf(label, 32, L"%d %ls", v / 60, Text(L"min", L"мин"));
-            else swprintf(label, 32, L"%d %ls", v, Text(L"s", L"с"));
-            AppendMenuW(sleep, MF_STRING | (v == g.sleepAfterS ? MF_CHECKED : MF_UNCHECKED), kCmdSleepBase + i, label);
-        }
-        AppendMenuW(tuning, MF_POPUP, reinterpret_cast<UINT_PTR>(hold), Text(L"Let go of the mouse after", L"Отпускать мышь через"));
-        AppendMenuW(tuning, MF_POPUP, reinterpret_cast<UINT_PTR>(sleep), Text(L"Fall asleep after", L"Засыпать через"));
-        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(tuning), Text(L"Fine tuning", L"Тонкие настройки"));
-    }
+    AppendMenuW(menu, MF_STRING, kCmdTuning, Text(L"Fine tuning\u2026", L"Тонкие настройки\u2026"));
     AppendMenuW(menu, MF_STRING | (g.leftHanded ? MF_CHECKED : MF_UNCHECKED), kCmdLeftHanded,
                 Text(L"Left-handed", L"Левша"));
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(bubbleMenu), Text(L"Key names", L"Названия клавиш"));
@@ -829,8 +878,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (g.bubbleMode < CAT_BUBBLES_OFF || g.bubbleMode > CAT_BUBBLES_FLOAT) g.bubbleMode = CAT_BUBBLES_CLOUDS;
     g.keyIcons = ReadSetting(L"KeyIcons", 0) != 0;
     g.desk = ReadSetting(L"Desk", 1) != 0;
-    g.mouseHoldMs = static_cast<int>(ReadSetting(L"MouseHoldMs", 1500));
-    g.sleepAfterS = static_cast<int>(ReadSetting(L"SleepAfterS", 30));
+    g.mouseHoldMs = std::clamp(static_cast<int>(ReadSetting(L"MouseHoldMs", 1500)), 100, 60000);
+    g.sleepAfterS = std::clamp(static_cast<int>(ReadSetting(L"SleepAfterS", 30)), 0, 3600);
     g.letterSize = static_cast<int>(ReadSetting(L"LetterSize", 2));
     if (g.letterSize < 1 || g.letterSize > 4) g.letterSize = 2;
     // "Style" replaced the older "Cartoon" switch.

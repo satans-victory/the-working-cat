@@ -68,8 +68,8 @@ Windows.
 - Press and hold the top of its head to pet it: it closes its eyes and smiles.
 - Follows the cursor with its eyes, blinks, falls asleep (Zzz) when you are
   away and wakes up at any input.
-- Fine tuning: how soon the cat lets go of the mouse (0.5–10 s) and falls
-  asleep (10 s – 5 min, or never).
+- Fine tuning: type in your own numbers for how soon the cat lets go of the
+  mouse (0.1–60 s) and falls asleep (5 s – 1 hour, or never).
 - Drag it by the desk or body. Everything is in the menu bar / tray menu or
   on a right-click on the cat, and is remembered: size 2×–6× (up to 10× on
   Windows), always on top, and all of the above.
