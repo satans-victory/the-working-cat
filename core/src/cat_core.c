@@ -179,10 +179,12 @@ static const KeyboardTheme *keyboard_theme = &KEYBOARDS[0];
 static const MouseTheme *mouse_theme = &MICE[0];
 static const PadTheme *pad_theme = &PADS[0];
 static int eye_choice, whisker_choice, letter_choice;
+static uint32_t custom_letter = 0xFF8A3Du;
 
-/* Letters: 0 automatic, then fixed colours, the last one follows the coat. */
+/* Letters: 0 automatic, then fixed colours, the coat's and the custom one. */
+#define LETTER_COAT 7
 static const uint32_t LETTER_COLORS[CAT_LETTER_COLORS] = {0, 0x2B2233u, 0xFFFFFFu, 0xFFD25Cu,
-                                                          0xF59DB1u, 0x7FC4FFu, 0x8BD56Au, 0};
+                                                          0xF59DB1u, 0x7FC4FFu, 0x8BD56Au, 0, 0};
 
 static const int COLOR_COUNTS[CAT_PART_COUNT] = {CAT_EYE_COLORS, CAT_WHISKER_COLORS, CAT_DESK_COLORS,
                                                  CAT_KEYBOARD_COLORS, CAT_MOUSE_COLORS, CAT_PAD_COLORS, CAT_LETTER_COLORS};
@@ -203,7 +205,8 @@ static int whiskers_shown(void) { return whisker_choice != CAT_WHISKER_COLORS - 
 
 /* The chosen colour of key-name letters (0: automatic). */
 static uint32_t letter_color(void) {
-    if (letter_choice == CAT_LETTER_COLORS - 1) return coat->fur ? coat->fur : 0x101010u;
+    if (letter_choice == LETTER_COAT) return coat->fur ? coat->fur : 0x101010u;
+    if (letter_choice == CAT_LETTER_CUSTOM) return custom_letter;
     return LETTER_COLORS[letter_choice];
 }
 
@@ -337,6 +340,7 @@ typedef struct {
     int no_desk;                  /* the desk is hidden: keyboard and mouse float */
     int lean;                     /* the cat leans sideways towards a far paw, pixels */
     uint32_t odd_iris[2];         /* colours of odd eyes */
+    uint32_t custom_letter;       /* the custom letter colour */
     int tail;
     int zzz;                      /* 0 awake, else number of Z's */
     PoseBubble bubbles[MAX_BUBBLES];
@@ -386,6 +390,7 @@ struct CatState {
     double mouse_hold, sleep_after; /* seconds; sleep_after 0 = never */
     float lean;
     uint32_t odd_iris[2];
+    uint32_t custom_letter;
 
     Pose last_pose;
 };
@@ -1346,6 +1351,7 @@ static void use_colors(const Pose *p) {
     odd_iris[0] = p->odd_iris[0];
     odd_iris[1] = p->odd_iris[1];
     letter_choice = p->colors[CAT_PART_LETTERS];
+    custom_letter = p->custom_letter;
     desk_theme = &DESKS[p->colors[CAT_PART_DESK]];
     keyboard_theme = &KEYBOARDS[p->colors[CAT_PART_KEYBOARD]];
     mouse_theme = &MICE[p->colors[CAT_PART_MOUSE]];
@@ -2198,6 +2204,7 @@ static void make_pose(const CatState *c, Pose *p) {
     p->lean = (int)floorf(c->lean + 0.5f);
     p->odd_iris[0] = c->odd_iris[0];
     p->odd_iris[1] = c->odd_iris[1];
+    p->custom_letter = c->custom_letter;
     p->left_handed = c->left_handed;
     p->full = c->full_keyboard;
     p->mouse_x = (int)floorf(c->mouse_x + 0.5f);
@@ -2395,6 +2402,7 @@ CatState *cat_create(uint32_t seed) {
     c->cursor_x = c->cursor_y = 0.5f;
     c->next_blink = 2.0 + frand(c) * 3.0;
     cat_shuffle_odd_eyes(c);
+    c->custom_letter = 0xFF8A3Du;
     snap_to_layout(c);
     return c;
 }
@@ -2507,6 +2515,11 @@ void cat_set_color(CatState *c, int part, int choice) {
     if (part == CAT_PART_EYES && choice == CAT_EYE_COLORS - 1 && c->colors[part] != choice)
         cat_shuffle_odd_eyes(c); /* new odd eyes every time they are chosen */
     c->colors[part] = choice;
+}
+
+void cat_set_custom_letter_color(CatState *c, uint32_t rgb) {
+    rgb &= 0xFFFFFFu;
+    c->custom_letter = rgb ? rgb : 0x010101u; /* 0 means "automatic" to the drawing code */
 }
 
 void cat_set_coat(CatState *c, int which) {

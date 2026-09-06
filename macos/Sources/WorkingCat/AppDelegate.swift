@@ -42,6 +42,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { defaults.set(newValue, forKey: "mouseHold") }
     }
 
+    /// The custom letter colour, 0xRRGGBB.
+    private var letterRGB: Int {
+        get { defaults.object(forKey: "letterRGB") as? Int ?? 0xFF8A3D }
+        set { defaults.set(newValue, forKey: "letterRGB") }
+    }
+
     private var sleepAfter: Double {
         get { defaults.object(forKey: "sleepAfter") as? Double ?? 30 }
         set { defaults.set(newValue, forKey: "sleepAfter") }
@@ -233,6 +239,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for part in 0..<Int(CAT_PART_COUNT) {
             cat_set_color(cat, Int32(part), Int32(defaults.integer(forKey: "color\(part)")))
         }
+        cat_set_custom_letter_color(cat, UInt32(truncatingIfNeeded: letterRGB))
         catView?.needsDisplay = true
     }
 
@@ -509,7 +516,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func chooseColor(_ sender: NSMenuItem) {
         defaults.set(sender.tag % 100, forKey: "color\(sender.tag / 100)")
         applyCatSettings()
+        if sender.tag == Int(CAT_PART_LETTERS) * 100 + Int(CAT_LETTER_CUSTOM) { showLetterColorPanel() }
         if sender.tag == Int(CAT_PART_EYES) * 100 + Int(CAT_EYE_COLORS) - 1 { cat_shuffle_odd_eyes(cat) } // new odd eyes
+    }
+
+    /// Any colour for the letters: the system colour panel, applied as it changes.
+    private func showLetterColorPanel() {
+        let panel = NSColorPanel.shared
+        panel.showsAlpha = false
+        panel.isContinuous = true
+        panel.setTarget(self)
+        panel.setAction(#selector(letterColorChanged(_:)))
+        let rgb = letterRGB
+        panel.color = NSColor(srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255,
+                              blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
+        NSApp.activate(ignoringOtherApps: true)
+        panel.orderFront(nil)
+    }
+
+    @objc private func letterColorChanged(_ sender: NSColorPanel) {
+        guard let color = sender.color.usingColorSpace(.sRGB) else { return }
+        func byte(_ value: CGFloat) -> Int { Int((min(max(value, 0), 1) * 255).rounded()) }
+        letterRGB = byte(color.redComponent) << 16 | byte(color.greenComponent) << 8 | byte(color.blueComponent)
+        defaults.set(Int(CAT_LETTER_CUSTOM), forKey: "color\(CAT_PART_LETTERS)")
+        applyCatSettings()
     }
 
     @objc private func chooseKeyboard(_ sender: NSMenuItem) {

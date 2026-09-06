@@ -39,7 +39,8 @@ Windows.
 
 - Separate colours for the eyes (the coat's, dark, yellow, green, blue,
   amber or odd — a random pair every time), whiskers (or none), desk,
-  keyboard, mouse, mouse pad and letters, in the Colours menu.
+  keyboard, mouse, mouse pad and letters (any colour you like), in the
+  Colours menu.
 - **Random Cat** shuffles everything that changes how the cat looks: style,
   figure, coat, outline, colours, keyboard, desk and key names.
 - The desk can be hidden; then the keyboard and mouse float in the air.
@@ -61,8 +62,8 @@ Windows.
   light up on clicks and scrolling.
 - Shows the names of pressed keys as clouds above its head (typed words read
   left to right) or as flying letters, each rising from its key and melting
-  away — or not at all. Letters can be small to huge and any of several
-  colours, and come from the active keyboard layout (with a Russian layout
+  away — or not at all. Letters can be small to huge and of any colour (a few
+  ready ones or your own from the colour picker), and come from the active keyboard layout (with a Russian layout
   the cat writes Russian). Service keys and the space bar can show icons
   instead of words: ⇧ ⌘ ⌥ ⌃ ⏎ ⌫ ⇥ ⇪ ␣.
 - Press and hold the top of its head to pet it: it closes its eyes and smiles.

@@ -188,9 +188,13 @@ void cat_set_outline(CatState *cat, int outline);
 #define CAT_KEYBOARD_COLORS 6 /* slate, white, black, pink, mint, retro */
 #define CAT_MOUSE_COLORS 6    /* slate, white, black, pink, mint, red */
 #define CAT_PAD_COLORS 6      /* blue, red, green, purple, black, pink */
-#define CAT_LETTER_COLORS 8   /* automatic, black, white, yellow, pink, blue, green, coat's */
+#define CAT_LETTER_COLORS 9   /* automatic, black, white, yellow, pink, blue, green, coat's, custom */
+#define CAT_LETTER_CUSTOM 8   /* the colour given to cat_set_custom_letter_color() */
 int cat_color_count(int part);
 void cat_set_color(CatState *cat, int part, int choice);
+
+/* The custom letter colour (choice CAT_LETTER_CUSTOM), 0xRRGGBB. */
+void cat_set_custom_letter_color(CatState *cat, uint32_t rgb);
 
 /* Odd eyes (the last eye colour) are two random colours; this picks a new pair.
    It also happens whenever odd eyes are chosen and when the cat is created. */

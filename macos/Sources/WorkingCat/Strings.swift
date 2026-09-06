@@ -79,7 +79,8 @@ enum Strings {
                                        pick("Purple", "Фиолетовый"), pick("Black", "Чёрный"), pick("Pink", "Розовый")]),
         (pick("Letters", "Буквы"), [pick("Automatic", "Авто"), pick("Black", "Чёрные"), pick("White", "Белые"),
                                     pick("Yellow", "Жёлтые"), pick("Pink", "Розовые"), pick("Blue", "Голубые"),
-                                    pick("Green", "Зелёные"), pick("Coat's", "Под окрас")]),
+                                    pick("Green", "Зелёные"), pick("Coat's", "Под окрас"),
+                                    pick("Custom…", "Свой цвет…")]),
     ]
     static let keyboard = pick("Keyboard", "Клавиатура")
     static let keyboardSimple = pick("Simple", "Упрощённая")

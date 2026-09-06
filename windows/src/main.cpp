@@ -23,6 +23,7 @@
 #endif
 #include <windows.h>
 #include <shellapi.h>
+#include <commdlg.h>
 
 #include <algorithm>
 #include <iterator>
@@ -89,9 +90,10 @@ const wchar_t *const kMouseEn[] = {L"Slate", L"White", L"Black", L"Pink", L"Mint
 const wchar_t *const kMouseRu[] = {L"Графитовая", L"Белая", L"Чёрная", L"Розовая", L"Мятная", L"Красная"};
 const wchar_t *const kPadEn[] = {L"Blue", L"Red", L"Green", L"Purple", L"Black", L"Pink"};
 const wchar_t *const kPadRu[] = {L"Синий", L"Красный", L"Зелёный", L"Фиолетовый", L"Чёрный", L"Розовый"};
-const wchar_t *const kLettersEn[] = {L"Automatic", L"Black", L"White", L"Yellow", L"Pink", L"Blue", L"Green", L"Coat's"};
+const wchar_t *const kLettersEn[] = {L"Automatic", L"Black", L"White", L"Yellow", L"Pink", L"Blue", L"Green", L"Coat's",
+                                     L"Custom\u2026"};
 const wchar_t *const kLettersRu[] = {L"Авто", L"Чёрные", L"Белые", L"Жёлтые", L"Розовые", L"Голубые", L"Зелёные",
-                                     L"Под окрас"};
+                                     L"Под окрас", L"Свой цвет\u2026"};
 static_assert(sizeof(kLettersEn) / sizeof(kLettersEn[0]) == CAT_LETTER_COLORS, "letter colour names");
 static_assert(sizeof(kEyesEn) / sizeof(kEyesEn[0]) == CAT_EYE_COLORS, "eye colour names");
 static_assert(sizeof(kWhiskersEn) / sizeof(kWhiskersEn[0]) == CAT_WHISKER_COLORS, "whisker colour names");
@@ -132,6 +134,7 @@ struct App {
     int style = CAT_STYLE_PIXEL;
     int coat = CAT_COAT_GINGER;
     int colors[CAT_PART_COUNT] = {};
+    DWORD letterRgb = 0xFF8A3D; // the custom letter colour, 0xRRGGBB
     int outline = CAT_OUTLINE_NORMAL;
     int figure = CAT_BODY_CLASSIC;
 
@@ -469,6 +472,7 @@ void ApplyCatSettings() {
     cat_set_style(g.cat, g.style);
     cat_set_coat(g.cat, g.coat);
     for (int part = 0; part < CAT_PART_COUNT; ++part) cat_set_color(g.cat, part, g.colors[part]);
+    cat_set_custom_letter_color(g.cat, g.letterRgb);
     cat_set_outline(g.cat, g.outline);
     cat_set_figure(g.cat, g.figure);
     cat_set_desk(g.cat, g.desk ? 1 : 0);
@@ -581,6 +585,20 @@ void HandleCommand(UINT command) {
     } else if (command >= kCmdColorBase && command < kCmdColorBase + 20 * CAT_PART_COUNT) {
         const int part = static_cast<int>(command - kCmdColorBase) / 20;
         const int choice = static_cast<int>(command - kCmdColorBase) % 20;
+        if (part == CAT_PART_LETTERS && choice == CAT_LETTER_CUSTOM) {
+            // Any colour for the letters, from the standard colour dialog.
+            static COLORREF custom[16] = {};
+            CHOOSECOLORW cc{};
+            cc.lStructSize = sizeof(cc);
+            cc.hwndOwner = g.hwnd;
+            cc.rgbResult = RGB((g.letterRgb >> 16) & 0xFF, (g.letterRgb >> 8) & 0xFF, g.letterRgb & 0xFF);
+            cc.lpCustColors = custom;
+            cc.Flags = CC_FULLOPEN | CC_RGBINIT;
+            if (!ChooseColorW(&cc)) return;
+            g.letterRgb = (static_cast<DWORD>(GetRValue(cc.rgbResult)) << 16) |
+                          (static_cast<DWORD>(GetGValue(cc.rgbResult)) << 8) | GetBValue(cc.rgbResult);
+            WriteSetting(L"LetterRgb", g.letterRgb);
+        }
         if (choice < kColorParts[part].count) {
             g.colors[part] = choice;
             ApplyCatSettings();
@@ -895,6 +913,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         const int choice = static_cast<int>(ReadSetting(ColorSettingName(part), 0));
         g.colors[part] = choice >= 0 && choice < kColorParts[part].count ? choice : 0;
     }
+    g.letterRgb = ReadSetting(L"LetterRgb", 0xFF8A3D) & 0xFFFFFF;
     cat_set_pc_labels(g.cat, 1);
     ApplyCatSettings();
 
