@@ -40,7 +40,7 @@ Windows.
 - Separate colours for the eyes (the coat's, dark, yellow, green, blue,
   amber or odd — a random pair every time), whiskers (or none), desk,
   keyboard, mouse, mouse pad and letters (any colour you like).
-- **Random Cat** shuffles everything that changes how the cat looks: style,
+- **Cat → Random Cat** shuffles everything that changes how the cat looks: style,
   figure, coat, outline, colours, view, keyboard, desk, mouse pad and key
   names.
 - Two views of the desk: from above or in perspective, with the keyboard lying
@@ -87,6 +87,19 @@ Windows.
   Windows), always on top, and all of the above.
 - Never takes the focus away from your apps; clicks on transparent parts go
   through to what is below.
+
+## Saved cats
+
+Right-click the cat or use its tray or menu bar icon and choose **Save cat…**.
+Give it a name. To update a saved cat, save under the same name and confirm
+the replacement. **Saved cats…** opens the local library. Select a thumbnail
+to preview a cat, then choose **Apply** to bring it back. You can also rename
+or delete a saved cat. Deleting a library entry leaves the current cat alone.
+
+Each entry includes the drawing style, figure, coat, colours (including
+the exact pair of odd eyes), paws, workplace and key name settings. Window
+size, position, always-on-top, sleep and mouse timings and the diary stay
+the same when you switch cats.
 
 ## Cat diary
 
