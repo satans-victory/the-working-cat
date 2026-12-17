@@ -2,6 +2,16 @@
 
 #define IDI_CAT 101
 
+#define IDD_LIBRARY 400
+#define IDD_SAVE_CAT 401
+#define IDC_CAT_LIST 402
+#define IDC_PORTRAIT 403
+#define IDC_SAVE_CAT 404
+#define IDC_RENAME_CAT 405
+#define IDC_DELETE_CAT 406
+#define IDC_CAT_NAME 407
+#define IDC_NAME_LABEL 408
+
 #define IDD_TUNING 200
 #define IDC_HOLD_LABEL 201
 #define IDC_HOLD 202
@@ -20,8 +30,15 @@
 #define IDC_NEXT 303
 #define IDC_TODAY 304
 #define IDC_OVERVIEW 305
-#define IDC_LETTERS 306
-#define IDC_SYMBOLS 307
-#define IDC_CONTROLS 308
-#define IDC_ENABLED 309
-#define IDC_CLEAR 310
+#define IDC_SPEED 306
+#define IDC_KEYBOARD 307
+#define IDC_PATTERNS 308
+#define IDC_AWARDS 309
+#define IDC_WRAPPED 310
+#define IDC_ENABLED 311
+#define IDC_CLEAR 312
+#define IDC_PERIOD 313
+#define IDC_END_DATE 314
+#define IDC_KEY_VIEW 315
+#define IDC_AWARD_VIEW 316
+#define IDC_EXPORT 317
