@@ -608,7 +608,7 @@ void HandleCommand(UINT command) {
     } else if (command >= kCmdFigureBase && command < kCmdFigureBase + CAT_BODY_COUNT) {
         g.figure = static_cast<int>(command - kCmdFigureBase);
         ApplyCatSettings();
-        WriteSetting(L"Figure", static_cast<DWORD>(g.figure));
+        WriteSetting(L"Body", static_cast<DWORD>(g.figure));
         Render();
     } else if (command >= kCmdOutlineBase && command < kCmdOutlineBase + CAT_OUTLINE_COUNT) {
         g.outline = static_cast<int>(command - kCmdOutlineBase);
@@ -676,7 +676,7 @@ void HandleCommand(UINT command) {
         g.keyIcons = pick(2) == 1;
         ApplyCatSettings();
         WriteSetting(L"Style", static_cast<DWORD>(g.style));
-        WriteSetting(L"Figure", static_cast<DWORD>(g.figure));
+        WriteSetting(L"Body", static_cast<DWORD>(g.figure));
         WriteSetting(L"Coat", static_cast<DWORD>(g.coat));
         WriteSetting(L"Outline", static_cast<DWORD>(g.outline));
         for (int part = 0; part < CAT_PART_COUNT; ++part)
@@ -775,10 +775,10 @@ void ShowMenu() {
     static_assert(sizeof(bubblesEn) / sizeof(bubblesEn[0]) == CAT_BUBBLES_FLOAT + 1, "a name for every mode");
     static const wchar_t *const sizesEn[] = {L"Small", L"Medium", L"Large", L"Huge"};
     static const wchar_t *const sizesRu[] = {L"Мелкие", L"Средние", L"Крупные", L"Огромные"};
-    static const wchar_t *const figuresEn[] = {L"Classic", L"Chubby", L"Kitten", L"Slender",
-                                               L"Fluffy", L"Upright", L"Sitting", L"Big-eyed"};
-    static const wchar_t *const figuresRu[] = {L"Классический", L"Пухляш", L"Котёнок", L"Изящный",
-                                               L"Пушистый", L"Как человек", L"Сидящий", L"Глазастик"};
+    static const wchar_t *const figuresEn[] = {L"Classic", L"Kitten", L"Slender",
+                                               L"Fluffy", L"Upright", L"Sitting"};
+    static const wchar_t *const figuresRu[] = {L"Классический", L"Котёнок", L"Изящный",
+                                               L"Пушистый", L"Как человек", L"Сидящий"};
     static_assert(sizeof(figuresEn) / sizeof(figuresEn[0]) == CAT_BODY_COUNT, "a name for every figure");
     const wchar_t *show = Text(L"Show", L"Показывать");
 
@@ -991,7 +991,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (g.style < 0 || g.style >= CAT_STYLE_COUNT) g.style = CAT_STYLE_PIXEL;
     g.coat = static_cast<int>(ReadSetting(L"Coat", CAT_COAT_GINGER));
     if (g.coat < 0 || g.coat >= CAT_COAT_COUNT) g.coat = CAT_COAT_GINGER;
-    g.figure = static_cast<int>(ReadSetting(L"Figure", CAT_BODY_CLASSIC));
+    // "Body" replaced "Figure", which also had a chubby (1) and a big-eyed (7) cat.
+    const int oldFigure = static_cast<int>(ReadSetting(L"Figure", 0));
+    g.figure = static_cast<int>(ReadSetting(L"Body", oldFigure == 7 ? CAT_BODY_SITTING
+                                                     : oldFigure >= 2 && oldFigure <= 6 ? oldFigure - 1
+                                                                                        : CAT_BODY_CLASSIC));
     if (g.figure < 0 || g.figure >= CAT_BODY_COUNT) g.figure = CAT_BODY_CLASSIC;
     g.outline = static_cast<int>(ReadSetting(L"Outline", CAT_OUTLINE_NORMAL));
     if (g.outline < 0 || g.outline >= CAT_OUTLINE_COUNT) g.outline = CAT_OUTLINE_NORMAL;

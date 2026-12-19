@@ -91,6 +91,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { defaults.set(newValue, forKey: "style") }
     }
 
+    private var figure: Int {
+        get {
+            if let value = defaults.object(forKey: "body") as? Int {
+                return (0..<Int(CAT_BODY_COUNT)).contains(value) ? value : 0
+            }
+            // "figure" is from versions that also had a chubby (1) and a big-eyed (7) cat.
+            let old = defaults.integer(forKey: "figure")
+            return old == 7 ? Int(CAT_BODY_SITTING) : (2...6).contains(old) ? old - 1 : Int(CAT_BODY_CLASSIC)
+        }
+        set { defaults.set(newValue, forKey: "body") }
+    }
+
     private var coat: Int {
         get {
             let value = defaults.integer(forKey: "coat")
@@ -252,7 +264,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cat_set_style(cat, Int32(style))
         cat_set_coat(cat, Int32(coat))
         cat_set_outline(cat, Int32(defaults.integer(forKey: "outline")))
-        cat_set_figure(cat, Int32(defaults.integer(forKey: "figure")))
+        cat_set_figure(cat, Int32(figure))
         cat_set_desk(cat, defaults.object(forKey: "desk") as? Bool ?? true ? 1 : 0)
         cat_set_desk_length(cat, Int32(deskLength))
         cat_set_pad(cat, defaults.object(forKey: "pad") as? Bool ?? true ? 1 : 0)
@@ -298,7 +310,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         let catMenu = addSubmenu(Strings.cat, to: menu)
-        addChoices(Array(Strings.figures.prefix(Int(CAT_BODY_COUNT))), chosen: defaults.integer(forKey: "figure"),
+        addChoices(Array(Strings.figures.prefix(Int(CAT_BODY_COUNT))), chosen: figure,
                    #selector(chooseFigure(_:)), to: addSubmenu(Strings.figure, to: catMenu))
         addChoices(Strings.coats, chosen: coat, #selector(chooseCoat(_:)), to: addSubmenu(Strings.coat, to: catMenu))
         addColors(CAT_PART_EYES, to: addSubmenu(Strings.eyes, to: catMenu))
@@ -454,7 +466,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func randomCat() {
         func pick(_ count: Int32) -> Int { Int.random(in: 0..<Int(count)) }
         defaults.set(pick(CAT_STYLE_COUNT), forKey: "style")
-        defaults.set(pick(CAT_BODY_COUNT), forKey: "figure")
+        figure = pick(CAT_BODY_COUNT)
         defaults.set(pick(CAT_COAT_COUNT), forKey: "coat")
         defaults.set(pick(CAT_OUTLINE_COUNT), forKey: "outline")
         for part in 0..<Int(CAT_PART_COUNT) {
@@ -492,7 +504,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func chooseFigure(_ sender: NSMenuItem) {
-        defaults.set(sender.tag, forKey: "figure")
+        figure = sender.tag
         applyCatSettings()
     }
 

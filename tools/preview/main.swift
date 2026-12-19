@@ -237,7 +237,7 @@ func writeOutlines(to dir: URL, scale: Int = 4) throws {
 /// Every figure: preview-figures.png (cartoon) and preview-figures-pixel.png.
 func writeFigures(to dir: URL, scale: Int = 4) throws {
     let w = Int(CAT_WIDTH) * scale, h = Int(CAT_HEIGHT) * scale, gap = 4 * scale
-    let count = Int(CAT_BODY_COUNT), columns = 4, rows = (count + columns - 1) / columns
+    let count = Int(CAT_BODY_COUNT), columns = 3, rows = (count + columns - 1) / columns
     for (style, suffix) in [(Int32(CAT_STYLE_CARTOON), ""), (Int32(CAT_STYLE_PIXEL), "-pixel")] {
         var sheet = Bitmap(width: w * columns + gap * (columns + 1), height: h * rows + gap * (rows + 1))
         sheet.fill(0x2E, 0x34, 0x40)
@@ -245,11 +245,10 @@ func writeFigures(to dir: URL, scale: Int = 4) throws {
             let cat = cat_create(7)!
             cat_set_figure(cat, Int32(i))
             cat_set_bubbles(cat, 0)
-            if i == 5 { cat_set_coat(cat, Int32(CAT_COAT_BLACK)) }
-            if i == 3 { cat_set_coat(cat, Int32(CAT_COAT_SIAMESE)) }
-            if i == 4 { cat_set_coat(cat, Int32(CAT_COAT_GREY_TABBY)) }
-            if i == 6 { cat_set_coat(cat, Int32(CAT_COAT_CALICO)) }
-            if i == 7 { cat_set_coat(cat, Int32(CAT_COAT_BLACK)); cat_set_desk(cat, 0) }
+            if i == 4 { cat_set_coat(cat, Int32(CAT_COAT_BLACK)) }
+            if i == 2 { cat_set_coat(cat, Int32(CAT_COAT_SIAMESE)) }
+            if i == 3 { cat_set_coat(cat, Int32(CAT_COAT_GREY_TABBY)) }
+            if i == 5 { cat_set_coat(cat, Int32(CAT_COAT_CALICO)) }
             cat_mouse_move(cat, 0.5, 0.5)
             tick(cat, seconds: 0.5)
             cat_key(cat, 1, 1, 5.25, Int32(CAT_ROW_HOME))
@@ -300,7 +299,7 @@ func writeShowcase(to dir: URL, scale: Int = 4) throws {
         Look(style: Int32(CAT_STYLE_NEON), figure: Int32(CAT_BODY_SLENDER), coat: Int32(CAT_COAT_SIAMESE),
              outline: Int32(CAT_OUTLINE_NORMAL), colors: [4, 2, 1, 2, 3, 3], full: true,
              bubbles: Int32(CAT_BUBBLES_FLOAT), keys: [(B, 8.75, 1), (T, 4.0, 2), (T, 10.0, 3)]),
-        Look(style: Int32(CAT_STYLE_PIXEL), figure: Int32(CAT_BODY_CHUBBY), coat: Int32(CAT_COAT_GREY_TABBY),
+        Look(style: Int32(CAT_STYLE_PIXEL), figure: Int32(CAT_BODY_FLUFFY), coat: Int32(CAT_COAT_GREY_TABBY),
              outline: Int32(CAT_OUTLINE_THICK), colors: [3, 0, 5, 4, 4, 2], full: true, leftHanded: true,
              letters: 1, keys: [(T, 2.0, 1), (T, 3.0, 2), (H, 9.25, 3)]),
         Look(style: Int32(CAT_STYLE_SKETCH), figure: Int32(CAT_BODY_KITTEN), coat: Int32(CAT_COAT_CALICO),
