@@ -757,8 +757,8 @@ void AddColors(HMENU menu, int part) {
 // The menu, grouped by what a setting is about: the cat, its workplace, the
 // names of keys, the drawing, the window.
 void ShowMenu() {
-    static const wchar_t *const stylesEn[] = {L"Pixel", L"Cartoon", L"Pencil sketch", L"Neon"};
-    static const wchar_t *const stylesRu[] = {L"Пиксельный", L"Мультяшный", L"Карандаш", L"Неон"};
+    static const wchar_t *const stylesEn[] = {L"Pixel", L"Cartoon", L"Pencil sketch"};
+    static const wchar_t *const stylesRu[] = {L"Пиксельный", L"Мультяшный", L"Карандаш"};
     static_assert(sizeof(stylesEn) / sizeof(stylesEn[0]) == CAT_STYLE_COUNT, "a name for every style");
     static const wchar_t *const coatsEn[] = {L"Ginger", L"Grey tabby", L"Black", L"Tuxedo",
                                              L"White", L"Siamese", L"Vantablack", L"Calico"};
@@ -988,7 +988,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (g.letterSize < 1 || g.letterSize > 4) g.letterSize = 2;
     // "Style" replaced the older "Cartoon" switch.
     g.style = static_cast<int>(ReadSetting(L"Style", ReadSetting(L"Cartoon", 0) ? CAT_STYLE_CARTOON : CAT_STYLE_PIXEL));
-    if (g.style < 0 || g.style >= CAT_STYLE_COUNT) g.style = CAT_STYLE_PIXEL;
+    if (g.style < 0 || g.style >= CAT_STYLE_COUNT) g.style = CAT_STYLE_CARTOON; // was neon
     g.coat = static_cast<int>(ReadSetting(L"Coat", CAT_COAT_GINGER));
     if (g.coat < 0 || g.coat >= CAT_COAT_COUNT) g.coat = CAT_COAT_GINGER;
     // "Body" replaced "Figure", which also had a chubby (1) and a big-eyed (7) cat.

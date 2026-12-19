@@ -1487,8 +1487,7 @@ typedef struct {
     float clip[4];        /* x0, y0, x1, y1 in picture pixels (after the offset) */
     float alpha;          /* opacity of what is drawn */
     uint32_t ink;         /* what INK means for the part being drawn */
-    int mode;             /* CAT_STYLE_CARTOON, _SKETCH or _NEON */
-    uint32_t neon;        /* glow colour of the part (neon style; 0 = no glow) */
+    int mode;             /* CAT_STYLE_CARTOON, or _SKETCH */
     int exact;            /* draw colours as given (eyes) */
     int tilted;           /* shapes lie on the desk seen in perspective */
     float ow;             /* outline width for the current outline style */
@@ -1591,15 +1590,6 @@ static void sm_raw(Smooth *c, SdfFn f, const float *k, float bx0, float by0, flo
 #define C_PAPER 0xFFFCF4u    /* what sketch colours fade towards */
 
 
-/* A glowing version of a colour for the neon style. */
-static uint32_t neon_of(uint32_t c) {
-    int r = (int)(c >> 16) & 255, g = (int)(c >> 8) & 255, b = (int)c & 255;
-    int mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
-    if (mx < 60) return 0xC77DFFu;                      /* black things glow violet */
-    if ((mx - mn) * 100 < mx * 18) return mx > 200 ? 0xC8F8FFu : 0x8FE3FFu; /* white and grey: icy */
-    return mix((uint32_t)((r * 255 / mx) << 16 | (g * 255 / mx) << 8 | (b * 255 / mx)), 0xFFFFFFu, 0.15f);
-}
-
 /* Draw a shape in the current style: INK means outline/line, anything else a fill. */
 static void sm_shape(Smooth *c, SdfFn f, const float *k, float bx0, float by0, float bx1, float by1,
                      float grow, uint32_t color) {
@@ -1620,29 +1610,15 @@ static void sm_shape(Smooth *c, SdfFn f, const float *k, float bx0, float by0, f
             return;
         }
         color = color ? mix(mix(color, 0xB8B8B8u, 0.15f), C_PAPER, 0.42f) : 0;
-    } else if (c->mode == CAT_STYLE_NEON && !c->exact) {
-        if (color == INK) {
-            if (!c->neon) { /* nothing glows on a Vantablack cat */
-                sm_raw(c, f, k, bx0, by0, bx1, by1, grow, 0, 1.0f);
-                return;
-            }
-            sm_raw(c, f, k, bx0, by0, bx1, by1, grow + 0.9f, c->neon, 0.14f);
-            sm_raw(c, f, k, bx0, by0, bx1, by1, grow + 0.45f, c->neon, 0.3f);
-            sm_raw(c, f, k, bx0, by0, bx1, by1, grow, c->neon, 1.0f);
-            return;
-        }
-        if (color != C_HOT && color != C_HOT_S && color != C_SHINE) /* dark glass, light things a bit lit */
-            color = mix(0x05060Cu, color, 0.07f + 0.23f * luma(color));
     } else if (color == INK) {
         color = c->ink;
     }
     sm_raw(c, f, k, bx0, by0, bx1, by1, grow, color, 1.0f);
 }
 
-/* Colours of a part's lines: its glow (neon) and its outline, which follows the
-   part's own colour with tinted outlines. ink 0 (Vantablack) never changes. */
+/* Colour of a part's outline, which follows the part's own colour with tinted
+   outlines. ink 0 (Vantablack) never changes. */
 static void part_colors(Smooth *c, uint32_t base, uint32_t ink) {
-    c->neon = ink == 0 ? 0 : neon_of(base);
     c->ink = outline_mode == CAT_OUTLINE_TINTED && ink != 0 ? darker(base) : ink;
 }
 
@@ -1866,20 +1842,19 @@ static void toon_body(Smooth *c) {
 }
 
 static void toon_eye(Smooth *c, float x, float y, int state, uint32_t iris, float f) {
-    uint32_t dark = c->mode == CAT_STYLE_NEON && c->neon ? c->neon : C_EYE;
     const float line = f < 0.8f ? 0.26f : 0.32f;
     c->exact = 1;
     if (state == EYES_OPEN) {
-        sm_ellipse(c, x, y, 2.1f * f, 2.6f * f, 0.0f, iris ? iris : dark);
+        sm_ellipse(c, x, y, 2.1f * f, 2.6f * f, 0.0f, iris ? iris : C_EYE);
         if (iris) sm_ellipse(c, x, y + 0.1f * f, 1.1f * f, 2.0f * f, 0.0f, C_EYE);
         sm_ellipse(c, x - 0.7f * f, y - 0.9f * f, 0.8f * f, 0.8f * f, 0.0f, C_SHINE);
         sm_ellipse(c, x + 0.7f * f, y + 0.9f * f, 0.38f * f, 0.38f * f, 0.0f, C_SHINE);
     } else if (state == EYES_BLINK) {
-        sm_curve(c, x - 2.0f * f, y + 0.5f * f, x, y + 1.1f * f, x + 2.0f * f, y + 0.5f * f, line, dark);
+        sm_curve(c, x - 2.0f * f, y + 0.5f * f, x, y + 1.1f * f, x + 2.0f * f, y + 0.5f * f, line, C_EYE);
     } else if (state == EYES_HAPPY) {
-        sm_curve(c, x - 1.9f * f, y + 1.0f * f, x, y - 1.2f * f, x + 1.9f * f, y + 1.0f * f, line + 0.04f, dark);
+        sm_curve(c, x - 1.9f * f, y + 1.0f * f, x, y - 1.2f * f, x + 1.9f * f, y + 1.0f * f, line + 0.04f, C_EYE);
     } else {
-        sm_curve(c, x - 1.9f * f, y + 0.2f * f, x, y + 2.0f * f, x + 1.9f * f, y + 0.2f * f, line, dark);
+        sm_curve(c, x - 1.9f * f, y + 0.2f * f, x, y + 2.0f * f, x + 1.9f * f, y + 0.2f * f, line, C_EYE);
     }
     c->exact = 0;
 }
@@ -2076,7 +2051,7 @@ static void toon_tilted_mouse(Smooth *c, const Pose *p) {
     const uint32_t wheel = (p->wheel || (p->buttons & (1 << CAT_BUTTON_MIDDLE))) ? C_HOT : C_WHEEL;
     const float far = (float)(W + H);
     int i;
-    if (c->mode != CAT_STYLE_NEON) { /* its shadow on the desk */
+    { /* its shadow on the desk */
         const float alpha = c->alpha;
         c->alpha = alpha * 0.25f;
         c->exact = 1;
@@ -2314,10 +2289,8 @@ static void render_cartoon(const Pose *p, Smooth *c) {
     part_colors(c, coat->fur, coat->outline);
     for (i = 0; i < 2; i++) toon_arm(c, L.shoulder_x[i], L.shoulder_y, p->paw_x[i], p->paw_y[i], i == PAW_RIGHT ? -1.0f : 1.0f);
     c->ink = C_OUT;
-    c->neon = 0xFFD25Cu;
     if (p->blocked) toon_lock(c, (L.keyboard.x0 + L.keyboard.x1) * 0.5f - 3.0f, (float)DEVICE_Y1 - 6.0f);
 
-    c->neon = 0x9FF3FFu;
     if (p->zzz) {
         sm_origin(c, (float)(L.cat_ox + SX), (float)(L.cat_oy + TOP));
         toon_z(c, body->zx + 0.5f, body->zy + 0.5f, 3.0f);

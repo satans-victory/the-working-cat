@@ -43,7 +43,7 @@ enum Strings {
     static let style = pick("Drawing Style", "Стиль рисунка")
     /// In the order of CAT_STYLE_*.
     static let styles = [pick("Pixel", "Пиксельный"), pick("Cartoon", "Мультяшный"),
-                         pick("Pencil Sketch", "Карандаш"), pick("Neon", "Неон")]
+                         pick("Pencil Sketch", "Карандаш")]
     static let cat = pick("Cat", "Котик")
     static let workplace = pick("Workplace", "Рабочее место")
     static let window = pick("Window", "Окно")

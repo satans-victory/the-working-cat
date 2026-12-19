@@ -86,7 +86,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 return defaults.bool(forKey: "cartoon") ? Int(CAT_STYLE_CARTOON) : Int(CAT_STYLE_PIXEL)
             }
             let value = defaults.integer(forKey: "style")
-            return (0..<Int(CAT_STYLE_COUNT)).contains(value) ? value : 0
+            // Anything else is the neon style of older versions: smooth like the cartoon one.
+            return (0..<Int(CAT_STYLE_COUNT)).contains(value) ? value : Int(CAT_STYLE_CARTOON)
         }
         set { defaults.set(newValue, forKey: "style") }
     }

@@ -180,11 +180,11 @@ func writeFrames(to dir: URL, scale: Int = 6) throws {
     }
 
     // One situation in every style: preview-styles.png.
-    let styles = [CAT_STYLE_CARTOON, CAT_STYLE_PIXEL, CAT_STYLE_SKETCH, CAT_STYLE_NEON].map { Int32($0) }
-    var sheet = Bitmap(width: w * 2 + gap * 3, height: h * 2 + gap * 3)
+    let styles = [CAT_STYLE_CARTOON, CAT_STYLE_PIXEL, CAT_STYLE_SKETCH].map { Int32($0) }
+    var sheet = Bitmap(width: w * 3 + gap * 4, height: h + gap * 2)
     sheet.fill(0x2E, 0x34, 0x40)
     for (i, style) in styles.enumerated() {
-        sheet.draw(render(shots[0].1, style: style, scale: scale), at: gap + (i % 2) * (w + gap), gap + (i / 2) * (h + gap))
+        sheet.draw(render(shots[0].1, style: style, scale: scale), at: gap + i * (w + gap), gap)
     }
     try sheet.writePNG(to: dir.appendingPathComponent("preview-styles.png"))
 }
@@ -296,8 +296,8 @@ func writeShowcase(to dir: URL, scale: Int = 4) throws {
     let looks: [Look] = [
         Look(style: Int32(CAT_STYLE_CARTOON), figure: Int32(CAT_BODY_CLASSIC), coat: Int32(CAT_COAT_GINGER),
              outline: Int32(CAT_OUTLINE_NORMAL), colors: [0, 0, 0, 0, 0, 0], keys: [(H, 7.25, 1), (T, 9.0, 2)]),
-        Look(style: Int32(CAT_STYLE_NEON), figure: Int32(CAT_BODY_SLENDER), coat: Int32(CAT_COAT_SIAMESE),
-             outline: Int32(CAT_OUTLINE_NORMAL), colors: [4, 2, 1, 2, 3, 3], full: true,
+        Look(style: Int32(CAT_STYLE_CARTOON), figure: Int32(CAT_BODY_SLENDER), coat: Int32(CAT_COAT_SIAMESE),
+             outline: Int32(CAT_OUTLINE_NORMAL), colors: [4, 0, 1, 2, 3, 3], full: true,
              bubbles: Int32(CAT_BUBBLES_FLOAT), keys: [(B, 8.75, 1), (T, 4.0, 2), (T, 10.0, 3)]),
         Look(style: Int32(CAT_STYLE_PIXEL), figure: Int32(CAT_BODY_FLUFFY), coat: Int32(CAT_COAT_GREY_TABBY),
              outline: Int32(CAT_OUTLINE_THICK), colors: [3, 0, 5, 4, 4, 2], full: true, leftHanded: true,

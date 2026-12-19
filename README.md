@@ -12,11 +12,10 @@ Windows.
 
 ## Features
 
-- Four drawing styles: cartoon (smooth and crisp on any screen), pixel art,
-  pencil sketch (pastel colours, wobbly pencil lines) and neon (dark glass
-  with glowing outlines).
+- Three drawing styles: cartoon (smooth and crisp on any screen), pixel art
+  and pencil sketch (pastel colours, wobbly pencil lines).
 
-  ![One cat in four styles](docs/preview-styles.png)
+  ![One cat in three styles](docs/preview-styles.png)
 
 - Six figures: classic, kitten, slender (small head, tall ears), fluffy
   (cheek ruff and ear tufts), upright (sits like a person and reaches for the
