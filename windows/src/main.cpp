@@ -78,6 +78,7 @@ enum Command : UINT {
 constexpr double kMouseHoldMin = 0.1, kMouseHoldMax = 60.0;
 constexpr double kSleepAfterMin = 5.0, kSleepAfterMax = 3600.0;
 constexpr int kDeskLengthMin = CAT_DESK_LENGTH_MIN, kDeskLengthMax = CAT_DESK_LENGTH_MAX; // percent
+constexpr int kEyeSizeMin = CAT_EYE_SIZE_MIN, kEyeSizeMax = CAT_EYE_SIZE_MAX; // percent
 
 // Colour choices per part, in the core's order (see CAT_PART_* in cat_core.h).
 struct ColorPart {
@@ -137,6 +138,7 @@ struct App {
     bool desk = true;
     bool pad = true;
     int deskLength = 100; // percent
+    int eyeSize = 100; // percent
     int rest = CAT_REST_KEYS;
     bool perspective = false;
     int mouseHoldMs = 1500;
@@ -491,6 +493,7 @@ void ApplyCatSettings() {
     cat_set_figure(g.cat, g.figure);
     cat_set_desk(g.cat, g.desk ? 1 : 0);
     cat_set_desk_length(g.cat, g.deskLength);
+    cat_set_eye_size(g.cat, g.eyeSize);
     cat_set_pad(g.cat, g.pad ? 1 : 0);
     cat_set_perspective(g.cat, g.perspective ? 1 : 0);
     cat_set_rest(g.cat, g.rest);
@@ -539,19 +542,22 @@ INT_PTR CALLBACK TuningDialog(HWND dialog, UINT message, WPARAM wparam, LPARAM l
         SetDlgItemTextW(dialog, IDC_SLEEP_RANGE, Text(L"5 \u2013 3600, 0 = never", L"5 \u2013 3600, 0 \u2014 никогда"));
         SetDlgItemTextW(dialog, IDC_LENGTH_LABEL, Text(L"Desk length, %", L"Длина стола, %"));
         SetDlgItemTextW(dialog, IDC_LENGTH_RANGE, Text(L"60 \u2013 300, 100 = usual", L"60 \u2013 300, обычная \u2014 100"));
+        SetDlgItemTextW(dialog, IDC_EYES_LABEL, Text(L"Eye size, %", L"Размер глаз, %"));
+        SetDlgItemTextW(dialog, IDC_EYES_RANGE, Text(L"50 \u2013 200, 100 = usual", L"50 \u2013 200, обычный \u2014 100"));
         SetDlgItemTextW(dialog, IDC_HINT, Text(L"Any numbers within the ranges, fractions too.",
                                                L"Любые числа из диапазона, можно дробные."));
         SetDlgItemTextW(dialog, IDCANCEL, Text(L"Cancel", L"Отмена"));
         SetNumber(dialog, IDC_HOLD, g.mouseHoldMs / 1000.0);
         SetNumber(dialog, IDC_SLEEP, static_cast<double>(g.sleepAfterS));
         SetNumber(dialog, IDC_LENGTH, static_cast<double>(g.deskLength));
+        SetNumber(dialog, IDC_EYES, static_cast<double>(g.eyeSize));
         SetForegroundWindow(dialog);
         SetFocus(GetDlgItem(dialog, static_cast<int>(lparam)));
         SendDlgItemMessageW(dialog, static_cast<int>(lparam), EM_SETSEL, 0, -1);
         return FALSE; // the focus is already set
     case WM_COMMAND:
         if (LOWORD(wparam) == IDOK) {
-            double hold = 0.0, sleep = 0.0, length = 0.0;
+            double hold = 0.0, sleep = 0.0, length = 0.0, eyes = 0.0;
             if (!GetNumber(dialog, IDC_HOLD, &hold) || hold < kMouseHoldMin || hold > kMouseHoldMax) {
                 MessageBoxW(dialog, Text(L"Let go of the mouse: enter a number from 0.1 to 60.",
                                          L"Отпускать мышь: введите число от 0,1 до 60."),
@@ -574,6 +580,14 @@ INT_PTR CALLBACK TuningDialog(HWND dialog, UINT message, WPARAM wparam, LPARAM l
                 SetFocus(GetDlgItem(dialog, IDC_LENGTH));
                 return TRUE;
             }
+            if (!GetNumber(dialog, IDC_EYES, &eyes) || eyes < kEyeSizeMin || eyes > kEyeSizeMax) {
+                MessageBoxW(dialog, Text(L"Eye size: enter a number from 50 to 200.",
+                                         L"Размер глаз: введите число от 50 до 200."),
+                            Text(L"Fine tuning", L"Тонкие настройки"), MB_OK | MB_ICONWARNING);
+                SetFocus(GetDlgItem(dialog, IDC_EYES));
+                return TRUE;
+            }
+            g.eyeSize = static_cast<int>(std::lround(eyes));
             g.deskLength = static_cast<int>(std::lround(length));
             g.mouseHoldMs = static_cast<int>(std::lround(hold * 1000.0));
             g.sleepAfterS = static_cast<int>(std::lround(sleep));
@@ -656,6 +670,7 @@ void HandleCommand(UINT command) {
             WriteSetting(L"MouseHoldMs", static_cast<DWORD>(g.mouseHoldMs));
             WriteSetting(L"SleepAfterS", static_cast<DWORD>(g.sleepAfterS));
             WriteSetting(L"DeskLength", static_cast<DWORD>(g.deskLength));
+            WriteSetting(L"EyeSize", static_cast<DWORD>(g.eyeSize));
             Render();
         }
     } else if (command == kCmdRandomCat) {
@@ -982,6 +997,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     g.pad = ReadSetting(L"Pad", 1) != 0;
     g.perspective = ReadSetting(L"Perspective", 0) != 0;
     g.rest = ReadSetting(L"Rest", CAT_REST_KEYS) == CAT_REST_MOUSE ? CAT_REST_MOUSE : CAT_REST_KEYS;
+    g.eyeSize = std::clamp(static_cast<int>(ReadSetting(L"EyeSize", 100)), kEyeSizeMin, kEyeSizeMax);
     g.deskLength = std::clamp(static_cast<int>(ReadSetting(L"DeskLength", 100)), kDeskLengthMin, kDeskLengthMax);
     g.mouseHoldMs = std::clamp(static_cast<int>(ReadSetting(L"MouseHoldMs", 1500)), 100, 60000);
     g.sleepAfterS = std::clamp(static_cast<int>(ReadSetting(L"SleepAfterS", 30)), 0, 3600);

@@ -77,8 +77,8 @@ Windows.
 - Follows the cursor with its eyes, blinks, falls asleep (Zzz) when you are
   away and wakes up at any input.
 - Fine tuning: type in your own numbers for how soon the cat lets go of the
-  mouse (0.1–60 s), falls asleep (5 s – 1 hour, or never) and how long its
-  desk is (60–300% of the usual one).
+  mouse (0.1–60 s), falls asleep (5 s – 1 hour, or never), how long its
+  desk is (60–300% of the usual one) and how big its eyes are (50–200%).
 - Drag it by the desk or body. Everything is in the menu bar / tray menu or
   on a right-click on the cat, grouped into the cat, its workplace, key names,
   drawing style and window, and is remembered: size 2×–6× (up to 10× on

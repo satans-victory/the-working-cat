@@ -165,6 +165,11 @@ void cat_set_desk_length(CatState *cat, int percent);
    with cat_set_desk() and cat_set_desk_length(). */
 int cat_picture_width(const CatState *cat);
 
+/* Size of the eyes, percent of the figure's usual ones (default 100). */
+#define CAT_EYE_SIZE_MIN 50
+#define CAT_EYE_SIZE_MAX 200
+void cat_set_eye_size(CatState *cat, int percent);
+
 /* Show (1, default) or hide (0) the mouse pad. */
 void cat_set_pad(CatState *cat, int shown);
 

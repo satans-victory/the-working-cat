@@ -180,6 +180,7 @@ static const KeyboardTheme *keyboard_theme = &KEYBOARDS[0];
 static const MouseTheme *mouse_theme = &MICE[0];
 static const PadTheme *pad_theme = &PADS[0];
 static int eye_choice, whisker_choice, letter_choice;
+static float eye_scale = 1.0f;
 static uint32_t custom_letter = 0xFF8A3Du;
 
 /* Letters: 0 automatic, then fixed colours, the coat's and the custom one. */
@@ -347,6 +348,7 @@ typedef struct {
     int figure;                   /* CAT_BODY_* */
     int no_desk;                  /* the desk is hidden: keyboard and mouse float */
     int desk_length;              /* percent of the usual one */
+    int eye_size;                 /* percent of the usual one */
     int no_pad;                   /* the mouse pad is hidden */
     int rest;                     /* CAT_REST_* */
     int perspective;              /* the desk is seen at an angle; paws and mouse are placed accordingly */
@@ -400,6 +402,7 @@ struct CatState {
     int outline;
     int figure;
     int no_desk, no_pad, desk_length;
+    int eye_size;
     int rest;
     int perspective;
     double mouse_hold, sleep_after; /* seconds; sleep_after 0 = never */
@@ -790,44 +793,33 @@ static void draw_body(Image *dst, Image *layer) {
     fill_ellipse(dst, 40.0f, b->chest[0], b->chest[1], b->chest[2], coat->chest);
 }
 
-static void draw_eye(Image *im, int x, int y, int state, uint32_t iris) {
-    if (state == EYES_OPEN) {
-        uint32_t ring = iris ? iris : C_EYE;
-        fill_rect(im, x + 1, y, x + 2, y, ring);
-        fill_rect(im, x, y + 1, x + 3, y + 3, ring);
-        fill_rect(im, x + 1, y + 4, x + 2, y + 4, ring);
-        if (iris) fill_rect(im, x + 1, y + 1, x + 2, y + 3, C_EYE); /* pupil */
-        put(im, x + 1, y + 1, C_SHINE);
-        put(im, x + 1, y + 2, iris ? C_EYE : C_SHINE);
-    } else if (state == EYES_BLINK) {
-        fill_rect(im, x, y + 3, x + 3, y + 3, C_EYE);
-    } else if (state == EYES_HAPPY) { /* ^ ^ */
-        put(im, x, y + 3, C_EYE);
-        fill_rect(im, x + 1, y + 2, x + 2, y + 2, C_EYE);
-        put(im, x + 3, y + 3, C_EYE);
-    } else {
-        put(im, x, y + 2, C_EYE);
-        fill_rect(im, x + 1, y + 3, x + 2, y + 3, C_EYE);
-        put(im, x + 3, y + 2, C_EYE);
-    }
-}
-
-/* Eyes of the tiny face: 3 x 3. */
-static void draw_small_eye(Image *im, int x, int y, int state, uint32_t iris) {
-    if (state == EYES_OPEN) {
-        fill_rect(im, x, y, x + 2, y + 2, iris ? iris : C_EYE);
-        if (iris) fill_rect(im, x + 1, y, x + 1, y + 2, C_EYE);
-        put(im, x, y, C_SHINE);
-    } else if (state == EYES_BLINK) {
-        fill_rect(im, x, y + 2, x + 2, y + 2, C_EYE);
-    } else if (state == EYES_HAPPY) {
-        put(im, x, y + 2, C_EYE);
-        put(im, x + 1, y + 1, C_EYE);
-        put(im, x + 2, y + 2, C_EYE);
-    } else {
-        put(im, x, y + 1, C_EYE);
-        put(im, x + 1, y + 2, C_EYE);
-        put(im, x + 2, y + 1, C_EYE);
+/* The pixel style's pair of eyes: usually w x h pixels, around (cx, cy) on the
+   viewer's left and mirrored on the right, then shifted by the look. */
+static void draw_eyes(Image *im, float cx, float cy, int w, int h, int state, int look_x, int look_y) {
+    int side;
+    w = (int)fmaxf(2.0f, floorf((float)w * eye_scale + 0.5f));
+    h = (int)fmaxf(2.0f, floorf((float)h * eye_scale + 0.5f));
+    for (side = 0; side < 2; side++) {
+        const int left = (int)floorf(cx - (float)w * 0.5f);
+        const int x = (side ? 80 - left - w : left) + look_x, y = (int)floorf(cy - (float)h * 0.5f) + look_y;
+        const int line = y + h * 2 / 3; /* where closed eyes are drawn */
+        const uint32_t iris = eye_iris(side);
+        if (state == EYES_OPEN) {
+            const float mx = (float)x + (float)w * 0.5f, my = (float)y + (float)h * 0.5f;
+            const int rim_x = w > 3, rim_y = h > 3, shine = w > 5 ? w / 4 + 1 : 1;
+            fill_ellipse(im, mx, my, (float)w * 0.5f, (float)h * 0.5f, iris ? iris : C_EYE);
+            if (iris && rim_x && rim_y) fill_ellipse(im, mx, my, (float)w * 0.5f - 1.0f, (float)h * 0.5f - 1.0f, C_EYE); /* pupil */
+            else if (iris) fill_rect(im, x + 1, y, x + (w > 2 ? w - 2 : 1), y + h - 1, C_EYE);
+            fill_rect(im, x + rim_x, y + rim_y, x + rim_x + shine - 1,
+                      y + rim_y + (rim_x && rim_y && !iris ? shine : shine - 1), C_SHINE);
+        } else if (state == EYES_BLINK) {
+            fill_rect(im, x, line, x + w - 1, line, C_EYE);
+        } else { /* happy ^ ^ or asleep */
+            const int ends = state == EYES_HAPPY ? line : line - 1, middle = state == EYES_HAPPY ? line - 1 : line;
+            put(im, x, ends, C_EYE);
+            if (w > 2) fill_rect(im, x + 1, middle, x + w - 2, middle, C_EYE);
+            put(im, x + w - 1, ends, C_EYE);
+        }
     }
 }
 
@@ -851,8 +843,7 @@ static void draw_small_face(Image *dst, int eyes, int look_x, int look_y, int sm
         put(dst, 38, y + 4, coat->mouth);
         put(dst, 41, y + 4, coat->mouth);
     }
-    draw_small_eye(dst, 35 + look_x, y - 2 + look_y, eyes, eye_iris(0));
-    draw_small_eye(dst, 42 + look_x, y - 2 + look_y, eyes, eye_iris(1));
+    draw_eyes(dst, 36.5f, y - 0.5f, 3, 3, eyes, look_x, look_y);
     if (whiskers && whiskers_shown()) {
         draw_line(dst, 37, y + 3, 31, y + 2, whisker_color());
         draw_line(dst, 37, y + 4, 31, y + 5, whisker_color());
@@ -909,8 +900,7 @@ static void draw_big_face(Image *dst, int eyes, int look_x, int look_y, int smil
         fill_rect(dst, 41, 23 + dy, 42, 23 + dy, coat->mouth);
     }
 
-    draw_eye(dst, 31 + inset + look_x, 14 + dy + look_y, eyes, eye_iris(0));
-    draw_eye(dst, 45 - inset + look_x, 14 + dy + look_y, eyes, eye_iris(1));
+    draw_eyes(dst, 33.0f + inset, 16.5f + dy, 4, 5, eyes, look_x, look_y);
 
     if (whiskers && whiskers_shown()) {
         draw_line(dst, 33, 23 + dy, edge - 3, 22 + dy, whisker_color());
@@ -1591,6 +1581,7 @@ static void draw_z(Image *layer, int x, int y, int n) {
 static void use_colors(const Pose *p) {
     coat = &COATS[p->coat];
     eye_choice = p->colors[CAT_PART_EYES];
+    eye_scale = (float)p->eye_size / 100.0f;
     whisker_choice = p->colors[CAT_PART_WHISKERS];
     odd_iris[0] = p->odd_iris[0];
     odd_iris[1] = p->odd_iris[1];
@@ -2003,6 +1994,7 @@ static void toon_body(Smooth *c) {
 
 static void toon_eye(Smooth *c, float x, float y, int state, uint32_t iris, float f) {
     const float line = f < 0.8f ? 0.26f : 0.32f;
+    f *= eye_scale;
     c->exact = 1;
     if (state == EYES_OPEN) {
         sm_ellipse(c, x, y, 2.1f * f, 2.6f * f, 0.0f, iris ? iris : C_EYE);
@@ -2578,6 +2570,7 @@ static void make_pose(const CatState *c, Pose *p) {
     p->figure = c->figure;
     p->no_desk = c->no_desk;
     p->desk_length = c->desk_length;
+    p->eye_size = c->eye_size;
     p->no_pad = c->no_pad;
     p->rest = c->rest;
     p->perspective = c->perspective;
@@ -2802,6 +2795,7 @@ CatState *cat_create(uint32_t seed) {
     c->sleep_after = SLEEP_AFTER;
     c->letters = 2;
     c->desk_length = 100;
+    c->eye_size = 100;
     c->cursor_x = c->cursor_y = 0.5f;
     c->next_blink = 2.0 + frand(c) * 3.0;
     cat_shuffle_odd_eyes(c);
@@ -2906,6 +2900,10 @@ void cat_set_desk_length(CatState *c, int percent) {
     if (percent == c->desk_length) return;
     c->desk_length = percent;
     c->bubble_count = 0;
+}
+
+void cat_set_eye_size(CatState *c, int percent) {
+    c->eye_size = percent < CAT_EYE_SIZE_MIN ? CAT_EYE_SIZE_MIN : percent > CAT_EYE_SIZE_MAX ? CAT_EYE_SIZE_MAX : percent;
 }
 
 void cat_set_pad(CatState *c, int shown) { c->no_pad = !shown; }
@@ -3199,6 +3197,7 @@ void cat_render_icon(uint8_t *rgba) {
     int y;
     coat = &COATS[CAT_COAT_GINGER];
     eye_choice = whisker_choice = 0;
+    eye_scale = 1.0f;
     outline_mode = CAT_OUTLINE_NORMAL;
     body = &BODIES[CAT_BODY_CLASSIC];
     body_cut = 0;

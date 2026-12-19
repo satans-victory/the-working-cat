@@ -73,6 +73,10 @@ enum Strings {
     static let deskLengthRange = pick("60 – 300, 100 = usual", "60 – 300, обычная — 100")
     static let deskLengthError = pick("Desk length: enter a number from 60 to 300.",
                                       "Длина стола: введите число от 60 до 300.")
+    static let eyeSize = pick("Eye size, %", "Размер глаз, %")
+    static let eyeSizeRange = pick("50 – 200, 100 = usual", "50 – 200, обычный — 100")
+    static let eyeSizeError = pick("Eye size: enter a number from 50 to 200.",
+                                   "Размер глаз: введите число от 50 до 200.")
     static let ok = pick("OK", "ОК")
     static let cancel = pick("Cancel", "Отмена")
     /// A number the way people write it here: "1.5" or "1,5", no trailing zeros.

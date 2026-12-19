@@ -49,7 +49,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { defaults.set(newValue, forKey: "letterRGB") }
     }
 
+    static let eyeSizeRange = Double(CAT_EYE_SIZE_MIN)...Double(CAT_EYE_SIZE_MAX) // percent
     static let deskLengthRange = Double(CAT_DESK_LENGTH_MIN)...Double(CAT_DESK_LENGTH_MAX) // percent
+
+    private var eyeSize: Int {
+        get { defaults.object(forKey: "eyeSize") as? Int ?? 100 }
+        set { defaults.set(newValue, forKey: "eyeSize") }
+    }
 
     private var deskLength: Int {
         get { defaults.object(forKey: "deskLength") as? Int ?? 100 }
@@ -268,6 +274,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cat_set_figure(cat, Int32(figure))
         cat_set_desk(cat, defaults.object(forKey: "desk") as? Bool ?? true ? 1 : 0)
         cat_set_desk_length(cat, Int32(deskLength))
+        cat_set_eye_size(cat, Int32(eyeSize))
         cat_set_pad(cat, defaults.object(forKey: "pad") as? Bool ?? true ? 1 : 0)
         cat_set_perspective(cat, defaults.bool(forKey: "perspective") ? 1 : 0)
         cat_set_rest(cat, Int32(defaults.integer(forKey: "rest")))
@@ -419,10 +426,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return field
         }
         let hold = field(mouseHold), sleep = field(sleepAfter), length = field(Double(deskLength))
+        let eyes = field(Double(eyeSize))
         let grid = NSGridView(views: [
             [NSTextField(labelWithString: Strings.mouseHold), hold, NSTextField(labelWithString: Strings.mouseHoldRange)],
             [NSTextField(labelWithString: Strings.sleepAfter), sleep, NSTextField(labelWithString: Strings.sleepAfterRange)],
             [NSTextField(labelWithString: Strings.deskLength), length, NSTextField(labelWithString: Strings.deskLengthRange)],
+            [NSTextField(labelWithString: Strings.eyeSize), eyes, NSTextField(labelWithString: Strings.eyeSizeRange)],
         ])
         grid.rowSpacing = 8
         grid.columnSpacing = 8
@@ -454,9 +463,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 problem = Strings.deskLengthError
                 continue
             }
+            guard let newEyes = Strings.parseNumber(eyes.stringValue), Self.eyeSizeRange.contains(newEyes) else {
+                problem = Strings.eyeSizeError
+                continue
+            }
             mouseHold = newHold
             sleepAfter = newSleep
             deskLength = Int(newLength.rounded())
+            eyeSize = Int(newEyes.rounded())
             applyCatSettings()
             return
         }
