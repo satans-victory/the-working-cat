@@ -146,7 +146,7 @@ void cat_set_coat(CatState *cat, int coat);
 #define CAT_BODY_CLASSIC 0 /* big round head over the desk (default) */
 #define CAT_BODY_KITTEN 1
 #define CAT_BODY_SLENDER 2 /* oriental: small head, tall ears */
-#define CAT_BODY_FLUFFY 3  /* fur ruff and ear tufts */
+#define CAT_BODY_FLUFFY 3  /* long fur: shaggy cheeks, a plume of a tail */
 #define CAT_BODY_UPRIGHT 4 /* sits upright on the desk like a person, arms forward */
 #define CAT_BODY_COUNT 5
 void cat_set_figure(CatState *cat, int figure);

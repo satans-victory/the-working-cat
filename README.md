@@ -18,7 +18,7 @@ Windows.
   ![One cat in three styles](docs/preview-styles.png)
 
 - Five figures: classic, kitten, slender (small head, tall ears), fluffy
-  (cheek ruff and ear tufts) and upright (sits like a person and reaches for
+  (shaggy cheeks, a collar and a plume of a tail) and upright (sits like a person and reaches for
   the keyboard).
 
   ![Five figures](docs/preview-figures.png)
