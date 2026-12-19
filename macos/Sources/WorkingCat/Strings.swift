@@ -104,6 +104,7 @@ enum Strings {
         pick("Ginger", "Рыжий"), pick("Grey Tabby", "Серый полосатый"), pick("Black", "Чёрный"),
         pick("Tuxedo", "Смокинг"), pick("White", "Белый"), pick("Siamese", "Сиамский"),
         pick("Vantablack", "Ванта-чёрный"), pick("Calico", "Трёхцветный"),
+        pick("Street Tabby", "Дворовый"),
     ]
     /// Colours of the parts in the order of CAT_PART_*, choices in the core's order.
     static let colors: [[String]] = [

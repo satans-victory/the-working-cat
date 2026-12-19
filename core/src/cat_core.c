@@ -51,33 +51,37 @@ typedef struct {
     uint32_t fur, stripe, muzzle, chest, paw, leg, tail, tail_tip, ear_l, ear_r;
     uint32_t iris, mouth, whisker, patch_a, patch_b;
     uint32_t outline, inner_ear, nose, blush;
+    int banded; /* stripes all over: an M on the forehead, bands on the legs, rings on the tail */
 } Coat;
 
 static const Coat COATS[CAT_COAT_COUNT] = {
     /* ginger */
     {0xF5A65Bu, 0xD98340u, 0xFFF6ECu, 0xFFF6ECu, 0xFFF6ECu, 0xF5A65Bu, 0xF5A65Bu, 0xD98340u, 0xF5A65Bu, 0xF5A65Bu,
-     0, C_OUT, C_OUT, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK},
+     0, C_OUT, C_OUT, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK, 0},
     /* grey tabby */
     {0xA7ACB5u, 0x6C727Cu, 0xF4F4F6u, 0xF4F4F6u, 0xF4F4F6u, 0xA7ACB5u, 0xA7ACB5u, 0x6C727Cu, 0xA7ACB5u, 0xA7ACB5u,
-     0, C_OUT, C_OUT, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK},
+     0, C_OUT, C_OUT, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK, 0},
     /* black */
     {0x47414Fu, 0, 0x5B5463u, 0x5B5463u, 0x47414Fu, 0x47414Fu, 0x47414Fu, 0x47414Fu, 0x47414Fu, 0x47414Fu,
-     0xDCCF4Au, 0xD9D2DEu, 0xD9D2DEu, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK},
+     0xDCCF4Au, 0xD9D2DEu, 0xD9D2DEu, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK, 0},
     /* tuxedo */
     {0x47414Fu, 0, 0xFFF6ECu, 0xFFF6ECu, 0xFFF6ECu, 0x47414Fu, 0x47414Fu, 0x47414Fu, 0x47414Fu, 0x47414Fu,
-     0xB9D35Au, C_OUT, 0xD9D2DEu, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK},
+     0xB9D35Au, C_OUT, 0xD9D2DEu, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK, 0},
     /* white */
     {0xF8F5F0u, 0, 0xFFFFFFu, 0xFFFFFFu, 0xFFFFFFu, 0xF8F5F0u, 0xF8F5F0u, 0xE4DDD3u, 0xF8F5F0u, 0xF8F5F0u,
-     0x80B5E8u, C_OUT, C_OUT, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK},
+     0x80B5E8u, C_OUT, C_OUT, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK, 0},
     /* siamese: cream with dark points */
     {0xF1E4CFu, 0, 0xC9A887u, 0xF8EFE1u, 0x6E4F3Eu, 0x7D5C47u, 0x6E4F3Eu, 0x57402Fu, 0x6E4F3Eu, 0x6E4F3Eu,
-     0x6FA8DCu, C_OUT, C_OUT, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK},
+     0x6FA8DCu, C_OUT, C_OUT, 0, 0, C_OUT, C_PINK, C_PINK, C_PINK, 0},
     /* vantablack: as black as the middle of a black hole, absorbs all light */
     {0x000000u, 0, 0x000000u, 0x000000u, 0x000000u, 0x000000u, 0x000000u, 0x000000u, 0x000000u, 0x000000u,
-     0xD8FF3Cu, 0x000000u, 0x000000u, 0, 0, 0x000000u, 0x000000u, 0x000000u, 0x000000u},
+     0xD8FF3Cu, 0x000000u, 0x000000u, 0, 0, 0x000000u, 0x000000u, 0x000000u, 0x000000u, 0},
     /* calico: white with ginger and black patches */
     {0xFFF8F0u, 0, 0xFFFFFFu, 0xFFFFFFu, 0xFFFFFFu, 0xFFF8F0u, 0xF5A65Bu, 0x47414Fu, 0xF5A65Bu, 0x47414Fu,
-     0, C_OUT, C_OUT, 0xF5A65Bu, 0x47414Fu, C_OUT, C_PINK, C_PINK, C_PINK},
+     0, C_OUT, C_OUT, 0xF5A65Bu, 0x47414Fu, C_OUT, C_PINK, C_PINK, C_PINK, 0},
+    /* street: brown tabby with black stripes */
+    {0xA88B68u, 0x4A3B30u, 0xEBDCC3u, 0xCDB48Fu, 0xB99D78u, 0xA88B68u, 0xA88B68u, 0x3A2E28u, 0xA88B68u, 0xA88B68u,
+     0xB4C45Au, C_OUT, 0xFBF7F0u, 0, 0, C_OUT, 0xD9A58Cu, 0xC8705Au, 0xD98C78u, 1},
 };
 
 /* The coat being drawn (set by the renderers). */
@@ -666,7 +670,68 @@ static float tail_radius(float u) {
     return body->tail_r * (u < 0.65f ? 0.6f + 0.4f * sinf(u / 0.65f * 1.5708f) : sqrtf(1.0f - 0.8f * (u - 0.65f) / 0.35f));
 }
 
+/* ---------------------------------------------------------------- stripes of a banded coat */
+
+/* A band across the line from (ax, ay) to (bx, by), at t along it; v gets its
+   ends, half wide on either side of the line. */
+static void band_across(float ax, float ay, float bx, float by, float t, float half, float *v) {
+    const float dx = bx - ax, dy = by - ay, d = sqrtf(dx * dx + dy * dy) + 0.001f;
+    const float x = ax + dx * t, y = ay + dy * t;
+    v[0] = x - dy / d * half;
+    v[1] = y + dx / d * half;
+    v[2] = x + dy / d * half;
+    v[3] = y - dx / d * half;
+}
+
+#define TAIL_RINGS 4
+static void tail_ring(const float (*pts)[2], int i, float *v) {
+    const float u = 0.34f + 0.15f * (float)i;
+    float ax, ay, bx, by;
+    spline(pts, 4, 3.0f * u - 0.05f, &ax, &ay);
+    spline(pts, 4, 3.0f * u + 0.05f, &bx, &by);
+    band_across(ax, ay, bx, by, 0.5f, tail_radius(u) - 0.55f, v);
+}
+
+/* Shoulder, elbow, paw: bands on the upper arm, then on the forearm. */
+#define ARM_BANDS 4
+static void arm_band(int i, float sx, float sy, float ex, float ey, float px, float py, float *v) {
+    static const float at[ARM_BANDS] = {0.35f, 0.75f, 0.2f, 0.52f};
+    const float half = body->arm_r - 0.42f;
+    if (i < 2) band_across(sx, sy, ex, ey, at[i], half, v);
+    else band_across(ex, ey, px, py, at[i], half, v);
+}
+
+/* Stripes on the viewer's left side of the body, from its edge inwards. */
+#define BODY_BANDS 4
+static void body_band(int i, float *v) {
+    const float k = -0.3f + 0.25f * (float)i, edge = body->brx * sqrtf(1.0f - k * k);
+    v[0] = 40.0f - edge + 0.5f;
+    v[1] = body->by + k * body->bry;
+    v[2] = v[0] + body->brx * 0.38f;
+    v[3] = v[1] + 0.8f;
+}
+
 /* ---------------------------------------------------------------- scene parts */
+
+/* Paint an ellipse only over pixels the layer already has (coat patches). */
+static void paint_patch(Image *layer, float cx, float cy, float rx, float ry, uint32_t c) {
+    int x, y;
+    for (y = (int)floorf(cy - ry) - 1; y <= (int)ceilf(cy + ry) + 1; y++)
+        for (x = (int)floorf(cx - rx) - 1; x <= (int)ceilf(cx + rx) + 1; x++) {
+            float dx = (x + 0.5f - cx) / rx, dy = (y + 0.5f - cy) / ry;
+            if (dx * dx + dy * dy <= 1.0f && opaque(layer, x + layer->ox, y + layer->oy)) put(layer, x, y, c);
+        }
+}
+
+/* Paint a one pixel wide line only over pixels the layer already has (stripes). */
+static void paint_band(Image *layer, const float *v, uint32_t c) {
+    int i;
+    for (i = 0; i <= 16; i++) {
+        const int x = (int)floorf(v[0] + (v[2] - v[0]) * (float)i / 16.0f);
+        const int y = (int)floorf(v[1] + (v[3] - v[1]) * (float)i / 16.0f);
+        if (opaque(layer, x + layer->ox, y + layer->oy)) put(layer, x, y, c);
+    }
+}
 
 static void draw_tail(Image *dst, Image *layer, int sway) {
     float pts[4][2];
@@ -689,21 +754,17 @@ static void draw_tail(Image *dst, Image *layer, int sway) {
             fill_capsule(layer, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], body->tail_r, coat->tail);
         fill_ellipse(layer, pts[3][0], pts[3][1], body->tail_r + 0.3f, body->tail_r + 0.3f, coat->tail_tip);
     }
+    for (i = 0; coat->banded && i < TAIL_RINGS; i++) {
+        float v[4];
+        tail_ring((const float (*)[2])pts, i, v);
+        paint_band(layer, v, coat->stripe);
+    }
     composite(dst, layer, coat->outline);
-}
-
-/* Paint an ellipse only over pixels the layer already has (coat patches). */
-static void paint_patch(Image *layer, float cx, float cy, float rx, float ry, uint32_t c) {
-    int x, y;
-    for (y = (int)floorf(cy - ry) - 1; y <= (int)ceilf(cy + ry) + 1; y++)
-        for (x = (int)floorf(cx - rx) - 1; x <= (int)ceilf(cx + rx) + 1; x++) {
-            float dx = (x + 0.5f - cx) / rx, dy = (y + 0.5f - cy) / ry;
-            if (dx * dx + dy * dy <= 1.0f && opaque(layer, x + layer->ox, y + layer->oy)) put(layer, x, y, c);
-        }
 }
 
 static void draw_body(Image *dst, Image *layer) {
     const BodyType *b = body;
+    int i;
     clear(layer);
     fill_ellipse(layer, 40.0f, b->by, b->brx, b->bry, coat->fur);
     if (b->hips > 0.0f) {
@@ -712,6 +773,14 @@ static void draw_body(Image *dst, Image *layer) {
     }
     if (coat->patch_a)
         paint_patch(layer, 40.0f + 0.71f * b->brx, b->by - 0.25f * b->bry, 0.43f * b->brx, 0.42f * b->bry, coat->patch_a);
+    for (i = 0; coat->banded && i < BODY_BANDS; i++) {
+        float v[4];
+        body_band(i, v);
+        paint_band(layer, v, coat->stripe);
+        v[0] = 80.0f - v[0];
+        v[2] = 80.0f - v[2];
+        paint_band(layer, v, coat->stripe);
+    }
     if (body_cut) {
         int x, y;
         for (y = body_cut + layer->oy; y < H; y++)
@@ -797,6 +866,7 @@ static void draw_big_face(Image *dst, int eyes, int look_x, int look_y, int smil
     const int dy = (int)floorf(body->hy - 17.0f + 0.5f);
     const int edge = (int)floorf(40.0f - body->hrx + 0.5f); /* left edge of the head */
     const int inset = body->eye_inset;
+    int i;
     if (coat->stripe) {
         fill_rect(dst, 39, 7 + dy, 40, 9 + dy, coat->stripe);
         fill_rect(dst, 35, 8 + dy, 35, 9 + dy, coat->stripe);
@@ -805,6 +875,15 @@ static void draw_big_face(Image *dst, int eyes, int look_x, int look_y, int smil
         fill_rect(dst, 77 - edge, 16 + dy, 78 - edge, 16 + dy, coat->stripe);
         put(dst, edge + 1, 18 + dy, coat->stripe);
         put(dst, 78 - edge, 18 + dy, coat->stripe);
+        if (coat->banded) { /* the M */
+            fill_rect(dst, 39, 12 + dy, 40, 12 + dy, coat->stripe);
+            for (i = 0; i < 3; i++) {
+                put(dst, 36 + i, 9 + i + dy, coat->stripe);
+                put(dst, 43 - i, 9 + i + dy, coat->stripe);
+            }
+            fill_rect(dst, 35, 10 + dy, 35, 12 + dy, coat->stripe);
+            fill_rect(dst, 44, 10 + dy, 44, 12 + dy, coat->stripe);
+        }
     }
 
     /* muzzle, blush, nose, mouth */
@@ -1471,10 +1550,17 @@ static void elbow_of(float sx, float sy, float px, float py, float side, float *
 
 static void draw_arm(Image *dst, Image *layer, float sx, float sy, int px, int py, float side) {
     float ex, ey;
+    int i;
     elbow_of(sx, sy, px + 0.5f, py + 0.5f, side, &ex, &ey);
     clear(layer);
     fill_capsule(layer, sx, sy, ex, ey, body->arm_r, coat->leg);
     fill_capsule(layer, ex, ey, px + 0.5f, py + 0.5f, body->arm_r, coat->leg);
+    for (i = 0; coat->banded && i < ARM_BANDS; i++) {
+        float v[4];
+        if (i == 2 && body->arm_len < 9.0f) continue; /* too tight at the elbow for whole pixels */
+        arm_band(i, sx, sy, ex, ey, px + 0.5f, py + 0.5f, v);
+        paint_band(layer, v, coat->stripe);
+    }
     fill_ellipse(layer, px + 0.5f, py + 0.5f, body->paw_r, body->paw_r * 0.94f, coat->paw);
     composite(dst, layer, coat->outline);
     put(dst, px - 1, py + 2, coat->outline);
@@ -1823,6 +1909,11 @@ static void sm_curve(Smooth *c, float x0, float y0, float x1, float y1, float x2
 /* Coat line colours equal to the outline colour follow the style's ink. */
 static uint32_t ink_or(uint32_t color) { return color == C_OUT ? INK : color; }
 
+/* A stripe across a leg, the tail or the side of the body. */
+static void toon_band(Smooth *c, const float *v, float r) {
+    sm_capsule(c, v[0], v[1], v[2], v[3], r, 0.0f, coat->stripe);
+}
+
 static void toon_tail(Smooth *c, int sway) {
     float pts[4][2];
     int pass, i;
@@ -1846,6 +1937,11 @@ static void toon_tail(Smooth *c, int sway) {
         }
         if (!body->fluffy)
             sm_ellipse(c, pts[3][0], pts[3][1], body->tail_r + 0.3f, body->tail_r + 0.3f, g, pass ? coat->tail_tip : INK);
+    }
+    for (i = 0; coat->banded && i < TAIL_RINGS; i++) {
+        float v[4];
+        tail_ring((const float (*)[2])pts, i, v);
+        toon_band(c, v, 0.55f);
     }
 }
 
@@ -1875,7 +1971,7 @@ static void toon_tufts(Smooth *c, const Tuft *t, int count, float grow, uint32_t
 
 static void toon_body(Smooth *c) {
     const BodyType *b = body;
-    int pass;
+    int pass, i;
     if (body_cut) sm_clip(c, -1000.0f, -1000.0f, 1000.0f, (float)body_cut);
     for (pass = 0; pass < 2; pass++) {
         float g = pass ? 0.0f : c->ow;
@@ -1889,6 +1985,14 @@ static void toon_body(Smooth *c) {
     if (coat->patch_a)
         sm_patch(c, 40.0f + 0.71f * b->brx, b->by - 0.25f * b->bry, 0.43f * b->brx, 0.42f * b->bry, 40.0f, b->by,
                  b->brx, b->bry, coat->patch_a);
+    for (i = 0; coat->banded && i < BODY_BANDS; i++) {
+        float v[4];
+        body_band(i, v);
+        toon_band(c, v, 0.5f);
+        v[0] = 80.0f - v[0];
+        v[2] = 80.0f - v[2];
+        toon_band(c, v, 0.5f);
+    }
     sm_ellipse(c, 40.0f, b->chest[0], b->chest[1], b->chest[2], 0.0f, coat->chest);
     if (b->fluffy) {
         toon_tufts(c, COLLAR, COLLAR_TUFTS, c->ow, INK);
@@ -1951,7 +2055,7 @@ static void toon_ear(Smooth *c, int mirror, float grow, uint32_t color) {
 static void toon_head(Smooth *c, int eyes, int look_x, int look_y, int smile) {
     const BodyType *b = body;
     const float f = b->face, edge = 40.0f - b->hrx;
-    int pass;
+    int pass, i;
     for (pass = 0; pass < 2; pass++) {
         float g = pass ? 0.0f : c->ow;
         toon_ear(c, 0, g, pass ? coat->ear_l : INK);
@@ -1976,6 +2080,12 @@ static void toon_head(Smooth *c, int eyes, int look_x, int look_y, int smile) {
         sm_capsule(c, fx(40.0f), fy(6.9f), fx(40.0f), fy(9.4f), 0.55f * f, 0.0f, coat->stripe);
         sm_capsule(c, fx(36.2f), fy(7.9f), fx(36.6f), fy(9.7f), 0.45f * f, 0.0f, coat->stripe);
         sm_capsule(c, fx(43.8f), fy(7.9f), fx(43.4f), fy(9.7f), 0.45f * f, 0.0f, coat->stripe);
+        for (i = -1; coat->banded && i <= 1; i += 2) { /* the M, and a line from the corner of the eye */
+            const float m = 0.4f * f;
+            sm_capsule(c, fx(40.0f), fy(12.6f), fx(40.0f + i * 3.4f), fy(9.7f), m, 0.0f, coat->stripe);
+            sm_capsule(c, fx(40.0f + i * 3.4f), fy(9.7f), fx(40.0f + i * 4.4f), fy(12.8f), m, 0.0f, coat->stripe);
+            sm_capsule(c, fx(40.0f + i * 10.3f), fy(15.8f), fx(40.0f + i * 12.4f), fy(15.0f), m, 0.0f, coat->stripe);
+        }
         if (!b->small_face) { /* cheek stripes sit at the edge of the head */
             sm_capsule(c, edge + 0.7f, fy(16.4f), edge + 2.8f, fy(16.6f), 0.4f, 0.0f, coat->stripe);
             sm_capsule(c, edge + 0.9f, fy(18.5f), edge + 2.1f, fy(18.6f), 0.35f, 0.0f, coat->stripe);
@@ -2172,12 +2282,18 @@ static void toon_arm(Smooth *c, float sx, float sy, int px, int py, float side) 
     const float x = px + 0.5f, y = py + 0.5f, ar = body->arm_r, pr = body->paw_r, k = pr / 3.2f;
     const uint32_t toes = coat->paw == coat->leg ? ink_or(coat->whisker) : INK;
     float ex, ey;
+    int i;
     elbow_of(sx, sy, x, y, side, &ex, &ey);
     sm_capsule(c, sx, sy, ex, ey, ar, c->ow, INK);
     sm_capsule(c, ex, ey, x, y, ar, c->ow, INK);
     sm_ellipse(c, x, y, pr, pr * 0.94f, c->ow, INK);
     sm_capsule(c, sx, sy, ex, ey, ar, 0.0f, coat->leg);
     sm_capsule(c, ex, ey, x, y, ar, 0.0f, coat->leg);
+    for (i = 0; coat->banded && i < ARM_BANDS; i++) {
+        float v[4];
+        arm_band(i, sx, sy, ex, ey, x, y, v);
+        toon_band(c, v, 0.42f);
+    }
     sm_ellipse(c, x, y, pr, pr * 0.94f, 0.0f, coat->paw);
     sm_capsule(c, x - 0.95f * k, y + 1.4f * k, x - 1.05f * k, y + 2.6f * k, 0.18f, 0.0f, toes);
     sm_capsule(c, x + 0.95f * k, y + 1.4f * k, x + 1.05f * k, y + 2.6f * k, 0.18f, 0.0f, toes);

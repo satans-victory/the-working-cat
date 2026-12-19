@@ -23,11 +23,11 @@ Windows.
 
   ![Five figures](docs/preview-figures.png)
 
-- Eight coats: ginger, grey tabby, black, tuxedo, white, Siamese,
-  Vantablack (blacker than black: it absorbs all light, only the eyes show)
-  and calico.
+- Nine coats: ginger, grey tabby, black, tuxedo, white, Siamese,
+  Vantablack (blacker than black: it absorbs all light, only the eyes show),
+  calico and street tabby (brown with black stripes and a ringed tail).
 
-  ![Eight coats](docs/preview-coats.png)
+  ![Nine coats](docs/preview-coats.png)
 
 - Six outline styles for every drawing style: normal, thin, thick, tinted
   (a darker shade of each part's own colour), sticker (a white border around

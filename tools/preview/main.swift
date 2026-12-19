@@ -192,7 +192,7 @@ func writeFrames(to dir: URL, scale: Int = 6) throws {
 /// All coats side by side, in both styles: preview-coats.png and preview-coats-pixel.png.
 func writeCoats(to dir: URL, scale: Int = 4) throws {
     let w = Int(CAT_WIDTH) * scale, h = Int(CAT_HEIGHT) * scale, gap = 4 * scale
-    let count = Int(CAT_COAT_COUNT), columns = 4, rows = (count + columns - 1) / columns
+    let count = Int(CAT_COAT_COUNT), columns = 3, rows = (count + columns - 1) / columns
     for (style, suffix) in [(Int32(CAT_STYLE_CARTOON), ""), (Int32(CAT_STYLE_PIXEL), "-pixel")] {
         var sheet = Bitmap(width: w * columns + gap * (columns + 1), height: h * rows + gap * (rows + 1))
         sheet.fill(0x2E, 0x34, 0x40)

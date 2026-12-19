@@ -761,9 +761,10 @@ void ShowMenu() {
     static const wchar_t *const stylesRu[] = {L"Пиксельный", L"Мультяшный", L"Карандаш"};
     static_assert(sizeof(stylesEn) / sizeof(stylesEn[0]) == CAT_STYLE_COUNT, "a name for every style");
     static const wchar_t *const coatsEn[] = {L"Ginger", L"Grey tabby", L"Black", L"Tuxedo",
-                                             L"White", L"Siamese", L"Vantablack", L"Calico"};
+                                             L"White", L"Siamese", L"Vantablack", L"Calico", L"Street tabby"};
     static const wchar_t *const coatsRu[] = {L"Рыжий", L"Серый полосатый", L"Чёрный", L"Смокинг",
-                                             L"Белый", L"Сиамский", L"Ванта-чёрный", L"Трёхцветный"};
+                                             L"Белый", L"Сиамский", L"Ванта-чёрный", L"Трёхцветный",
+                                             L"Дворовый"};
     static_assert(sizeof(coatsEn) / sizeof(coatsEn[0]) == CAT_COAT_COUNT, "a name for every coat");
     static_assert(sizeof(coatsRu) / sizeof(coatsRu[0]) == CAT_COAT_COUNT, "a name for every coat");
     static const wchar_t *const outlinesEn[] = {L"Normal", L"Thin", L"Thick", L"Tinted", L"Sticker", L"None"};
