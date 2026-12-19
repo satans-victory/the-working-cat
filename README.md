@@ -17,12 +17,11 @@ Windows.
 
   ![One cat in three styles](docs/preview-styles.png)
 
-- Six figures: classic, kitten, slender (small head, tall ears), fluffy
-  (cheek ruff and ear tufts), upright (sits like a person and reaches for the
-  keyboard) and sitting (on its haunches like a real cat, front paws on the
-  keys).
+- Five figures: classic, kitten, slender (small head, tall ears), fluffy
+  (cheek ruff and ear tufts) and upright (sits like a person and reaches for
+  the keyboard).
 
-  ![Six figures](docs/preview-figures.png)
+  ![Five figures](docs/preview-figures.png)
 
 - Eight coats: ginger, grey tabby, black, tuxedo, white, Siamese,
   Vantablack (blacker than black: it absorbs all light, only the eyes show)

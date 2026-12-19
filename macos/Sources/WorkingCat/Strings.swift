@@ -93,8 +93,7 @@ enum Strings {
     static let figure = pick("Figure", "Фигура")
     /// In the order of CAT_BODY_*.
     static let figures = [pick("Classic", "Классический"), pick("Kitten", "Котёнок"),
-                          pick("Slender", "Изящный"), pick("Fluffy", "Пушистый"), pick("Upright", "Как человек"),
-                          pick("Sitting", "Сидящий")]
+                          pick("Slender", "Изящный"), pick("Fluffy", "Пушистый"), pick("Upright", "Как человек")]
     static let outline = pick("Outline", "Контур")
     /// In the order of CAT_OUTLINE_*.
     static let outlines = [pick("Normal", "Обычный"), pick("Thin", "Тонкий"), pick("Thick", "Толстый"),

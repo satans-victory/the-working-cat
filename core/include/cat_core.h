@@ -148,8 +148,7 @@ void cat_set_coat(CatState *cat, int coat);
 #define CAT_BODY_SLENDER 2 /* oriental: small head, tall ears */
 #define CAT_BODY_FLUFFY 3  /* fur ruff and ear tufts */
 #define CAT_BODY_UPRIGHT 4 /* sits upright on the desk like a person, arms forward */
-#define CAT_BODY_SITTING 5 /* sits on its haunches like a cat, front paws on the keys */
-#define CAT_BODY_COUNT 6
+#define CAT_BODY_COUNT 5
 void cat_set_figure(CatState *cat, int figure);
 
 /* Show (1, default) or hide (0) the desk; without it the keyboard and mouse float. */

@@ -95,11 +95,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var figure: Int {
         get {
             if let value = defaults.object(forKey: "body") as? Int {
-                return (0..<Int(CAT_BODY_COUNT)).contains(value) ? value : 0
+                return (0..<Int(CAT_BODY_COUNT)).contains(value) ? value : Int(CAT_BODY_CLASSIC)
             }
-            // "figure" is from versions that also had a chubby (1) and a big-eyed (7) cat.
+            // "figure" is from versions that also had a chubby cat (1).
             let old = defaults.integer(forKey: "figure")
-            return old == 7 ? Int(CAT_BODY_SITTING) : (2...6).contains(old) ? old - 1 : Int(CAT_BODY_CLASSIC)
+            return (2...5).contains(old) ? old - 1 : Int(CAT_BODY_CLASSIC)
         }
         set { defaults.set(newValue, forKey: "body") }
     }

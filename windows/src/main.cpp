@@ -776,9 +776,9 @@ void ShowMenu() {
     static const wchar_t *const sizesEn[] = {L"Small", L"Medium", L"Large", L"Huge"};
     static const wchar_t *const sizesRu[] = {L"Мелкие", L"Средние", L"Крупные", L"Огромные"};
     static const wchar_t *const figuresEn[] = {L"Classic", L"Kitten", L"Slender",
-                                               L"Fluffy", L"Upright", L"Sitting"};
+                                               L"Fluffy", L"Upright"};
     static const wchar_t *const figuresRu[] = {L"Классический", L"Котёнок", L"Изящный",
-                                               L"Пушистый", L"Как человек", L"Сидящий"};
+                                               L"Пушистый", L"Как человек"};
     static_assert(sizeof(figuresEn) / sizeof(figuresEn[0]) == CAT_BODY_COUNT, "a name for every figure");
     const wchar_t *show = Text(L"Show", L"Показывать");
 
@@ -991,11 +991,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (g.style < 0 || g.style >= CAT_STYLE_COUNT) g.style = CAT_STYLE_CARTOON; // was neon
     g.coat = static_cast<int>(ReadSetting(L"Coat", CAT_COAT_GINGER));
     if (g.coat < 0 || g.coat >= CAT_COAT_COUNT) g.coat = CAT_COAT_GINGER;
-    // "Body" replaced "Figure", which also had a chubby (1) and a big-eyed (7) cat.
+    // "Body" replaced "Figure", which also had a chubby cat (1).
     const int oldFigure = static_cast<int>(ReadSetting(L"Figure", 0));
-    g.figure = static_cast<int>(ReadSetting(L"Body", oldFigure == 7 ? CAT_BODY_SITTING
-                                                     : oldFigure >= 2 && oldFigure <= 6 ? oldFigure - 1
-                                                                                        : CAT_BODY_CLASSIC));
+    g.figure = static_cast<int>(ReadSetting(L"Body", oldFigure >= 2 && oldFigure <= 5 ? oldFigure - 1
+                                                                                     : CAT_BODY_CLASSIC));
     if (g.figure < 0 || g.figure >= CAT_BODY_COUNT) g.figure = CAT_BODY_CLASSIC;
     g.outline = static_cast<int>(ReadSetting(L"Outline", CAT_OUTLINE_NORMAL));
     if (g.outline < 0 || g.outline >= CAT_OUTLINE_COUNT) g.outline = CAT_OUTLINE_NORMAL;
