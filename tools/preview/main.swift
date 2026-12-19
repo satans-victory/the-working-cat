@@ -305,7 +305,7 @@ func writeShowcase(to dir: URL, scale: Int = 4) throws {
              letters: 1, keys: [(T, 2.0, 1), (T, 3.0, 2), (H, 9.25, 3)]),
         Look(style: Int32(CAT_STYLE_SKETCH), figure: Int32(CAT_BODY_KITTEN), coat: Int32(CAT_COAT_CALICO),
              outline: Int32(CAT_OUTLINE_STICKER), colors: [0, 0, 4, 3, 3, 5], keys: [(H, 5.25, 1)]),
-        Look(style: Int32(CAT_STYLE_CARTOON), figure: Int32(CAT_BODY_UPRIGHT), coat: Int32(CAT_COAT_BLACK),
+        Look(style: Int32(CAT_STYLE_CARTOON), figure: Int32(CAT_BODY_UPRIGHT), coat: Int32(CAT_COAT_STREET),
              outline: Int32(CAT_OUTLINE_TINTED), colors: [3, 2, 2, 5, 5, 1], petted: true),
         Look(style: Int32(CAT_STYLE_CARTOON), figure: Int32(CAT_BODY_FLUFFY), coat: Int32(CAT_COAT_WHITE),
              outline: Int32(CAT_OUTLINE_THICK), colors: [6, 1, 1, 1, 1, 4], icons: true,
