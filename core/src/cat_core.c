@@ -1864,7 +1864,7 @@ static void toon_eye(Smooth *c, float x, float y, int state, uint32_t iris, floa
 static float fx(float x) { return 40.0f + (x - 40.0f) * body->face; }
 static float fy(float y) { return body->hy + (y - 17.0f) * body->face; }
 
-/* A triangle drawn a little smaller and with rounded corners (ears). */
+/* A triangle drawn a little smaller and with rounded corners (inner ears). */
 static void sm_round_triangle(Smooth *c, const float *t, float mirror, float grow, uint32_t color) {
     float cx = (t[0] + t[2] + t[4]) / 3.0f, cy = (t[1] + t[3] + t[5]) / 3.0f, v[6];
     int i;
@@ -1876,6 +1876,22 @@ static void sm_round_triangle(Smooth *c, const float *t, float mirror, float gro
     sm_triangle(c, v[0], v[1], v[2], v[3], v[4], v[5], grow, color);
 }
 
+/* An ear: its outer edge runs from the tip along the tangent to the head, so
+   that it goes over into the cheek without a corner. */
+static void toon_ear(Smooth *c, int mirror, float grow, uint32_t color) {
+    const float r = 0.6f, *e = body->ear; /* r: how round the tip is */
+    const float rx = body->hrx - r, ry = body->hry - r;
+    const float mx = (e[0] + e[2] + e[4]) / 3.0f, my = (e[1] + e[3] + e[5]) / 3.0f;
+    const float tx = mx + (e[2] - mx) * 0.9f, ty = my + (e[3] - my) * 0.9f;
+    const float ix = mx + (e[4] - mx) * 0.9f, iy = my + (e[5] - my) * 0.9f;
+    /* the tangent point, on a head squeezed into a unit circle */
+    const float u = (tx - 40.0f) / rx, v = (ty - body->hy) / ry, d2 = u * u + v * v;
+    const float q = sqrtf(fmaxf(d2 - 1.0f, 0.0f));
+    const float ox = 40.0f + rx * (u + v * q) / d2, oy = body->hy + ry * (v - u * q) / d2;
+    if (mirror) sm_triangle(c, 80.0f - tx, ty, 80.0f - ox, oy, 80.0f - ix, iy, grow + r, color);
+    else sm_triangle(c, tx, ty, ox, oy, ix, iy, grow + r, color);
+}
+
 static void toon_head(Smooth *c, int eyes, int look_x, int look_y, int smile) {
     const BodyType *b = body;
     const float f = b->face, edge = 40.0f - b->hrx, dy = b->hy - 17.0f, *e = b->ear;
@@ -1885,8 +1901,8 @@ static void toon_head(Smooth *c, int eyes, int look_x, int look_y, int smile) {
     int pass, i;
     for (pass = 0; pass < 2; pass++) {
         float g = pass ? 0.0f : c->ow;
-        sm_round_triangle(c, b->ear, 0, g + 0.6f, pass ? coat->ear_l : INK);
-        sm_round_triangle(c, b->ear, 1, g + 0.6f, pass ? coat->ear_r : INK);
+        toon_ear(c, 0, g, pass ? coat->ear_l : INK);
+        toon_ear(c, 1, g, pass ? coat->ear_r : INK);
         if (b->fluffy) {
             for (i = 0; i < 3; i++) {
                 const float *r = ruff[i];
