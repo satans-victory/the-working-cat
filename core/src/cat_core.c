@@ -2871,7 +2871,9 @@ void cat_face_position(const CatState *c, float *x, float *y) {
 }
 
 void cat_set_bubbles(CatState *c, int on) {
-    c->bubble_mode = on >= CAT_BUBBLES_OFF && on <= CAT_BUBBLES_FLOAT ? on : CAT_BUBBLES_CLOUDS;
+    on = on >= CAT_BUBBLES_OFF && on <= CAT_BUBBLES_FLOAT ? on : CAT_BUBBLES_CLOUDS;
+    if (on == c->bubble_mode) return; /* the names on screen stay */
+    c->bubble_mode = on;
     c->bubble_count = 0;
 }
 
