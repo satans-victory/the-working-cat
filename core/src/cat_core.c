@@ -51,7 +51,7 @@ typedef struct {
     uint32_t fur, stripe, muzzle, chest, paw, leg, tail, tail_tip, ear_l, ear_r;
     uint32_t iris, mouth, whisker, patch_a, patch_b;
     uint32_t outline, inner_ear, nose, blush;
-    int banded; /* stripes all over: an M on the forehead, bands on the legs, rings on the tail */
+    int banded; /* stripes all over: more dashes on the forehead, bands on the legs, rings on the tail */
 } Coat;
 
 static const Coat COATS[CAT_COAT_COUNT] = {
@@ -857,7 +857,6 @@ static void draw_big_face(Image *dst, int eyes, int look_x, int look_y, int smil
     const int dy = (int)floorf(body->hy - 17.0f + 0.5f);
     const int edge = (int)floorf(40.0f - body->hrx + 0.5f); /* left edge of the head */
     const int inset = body->eye_inset;
-    int i;
     if (coat->stripe) {
         fill_rect(dst, 39, 7 + dy, 40, 9 + dy, coat->stripe);
         fill_rect(dst, 35, 8 + dy, 35, 9 + dy, coat->stripe);
@@ -866,14 +865,9 @@ static void draw_big_face(Image *dst, int eyes, int look_x, int look_y, int smil
         fill_rect(dst, 77 - edge, 16 + dy, 78 - edge, 16 + dy, coat->stripe);
         put(dst, edge + 1, 18 + dy, coat->stripe);
         put(dst, 78 - edge, 18 + dy, coat->stripe);
-        if (coat->banded) { /* the M */
-            fill_rect(dst, 39, 12 + dy, 40, 12 + dy, coat->stripe);
-            for (i = 0; i < 3; i++) {
-                put(dst, 36 + i, 9 + i + dy, coat->stripe);
-                put(dst, 43 - i, 9 + i + dy, coat->stripe);
-            }
-            fill_rect(dst, 35, 10 + dy, 35, 12 + dy, coat->stripe);
-            fill_rect(dst, 44, 10 + dy, 44, 12 + dy, coat->stripe);
+        if (coat->banded) { /* a second row of dashes */
+            fill_rect(dst, 37, 11 + dy, 37, 12 + dy, coat->stripe);
+            fill_rect(dst, 42, 11 + dy, 42, 12 + dy, coat->stripe);
         }
     }
 
@@ -2072,10 +2066,10 @@ static void toon_head(Smooth *c, int eyes, int look_x, int look_y, int smile) {
         sm_capsule(c, fx(40.0f), fy(6.9f), fx(40.0f), fy(9.4f), 0.55f * f, 0.0f, coat->stripe);
         sm_capsule(c, fx(36.2f), fy(7.9f), fx(36.6f), fy(9.7f), 0.45f * f, 0.0f, coat->stripe);
         sm_capsule(c, fx(43.8f), fy(7.9f), fx(43.4f), fy(9.7f), 0.45f * f, 0.0f, coat->stripe);
-        for (i = -1; coat->banded && i <= 1; i += 2) { /* the M, and a line from the corner of the eye */
+        for (i = -1; coat->banded && i <= 1; i += 2) { /* a second row of dashes, and a line from the corner of the eye */
             const float m = 0.4f * f;
-            sm_capsule(c, fx(40.0f), fy(12.6f), fx(40.0f + i * 3.4f), fy(9.7f), m, 0.0f, coat->stripe);
-            sm_capsule(c, fx(40.0f + i * 3.4f), fy(9.7f), fx(40.0f + i * 4.4f), fy(12.8f), m, 0.0f, coat->stripe);
+            sm_capsule(c, fx(40.0f + i * 2.0f), fy(11.0f), fx(40.0f + i * 1.8f), fy(12.7f), m, 0.0f, coat->stripe);
+            sm_capsule(c, fx(40.0f + i * 5.7f), fy(10.4f), fx(40.0f + i * 5.2f), fy(12.0f), m, 0.0f, coat->stripe);
             sm_capsule(c, fx(40.0f + i * 10.3f), fy(15.8f), fx(40.0f + i * 12.4f), fy(15.0f), m, 0.0f, coat->stripe);
         }
         if (!b->small_face) { /* cheek stripes sit at the edge of the head */

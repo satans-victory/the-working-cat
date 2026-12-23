@@ -139,7 +139,7 @@ void cat_set_style(CatState *cat, int style);
 #define CAT_COAT_SIAMESE 5
 #define CAT_COAT_VANTABLACK 6 /* absorbs all light: a silhouette with eyes */
 #define CAT_COAT_CALICO 7
-#define CAT_COAT_STREET 8 /* the usual brown tabby: an M on the forehead, striped legs, a ringed tail */
+#define CAT_COAT_STREET 8 /* the usual brown tabby: dashes on the forehead, striped legs, a ringed tail */
 #define CAT_COAT_COUNT 9
 void cat_set_coat(CatState *cat, int coat);
 
