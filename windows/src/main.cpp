@@ -29,6 +29,7 @@
 #include <iterator>
 #include <random>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cwchar>
 #include <string>
@@ -42,6 +43,7 @@ namespace {
 
 constexpr UINT kTrayMessage = WM_APP + 1;
 constexpr UINT_PTR kTimerId = 1;
+constexpr UINT_PTR kHeldTimer = 3; // looks for keys whose release was never seen
 constexpr UINT kTrayId = 1;
 constexpr wchar_t kWindowClass[] = L"TheWorkingCat";
 constexpr wchar_t kRegistryPath[] = L"Software\\TheWorkingCat";
@@ -118,6 +120,12 @@ const ColorPart kColorParts[CAT_PART_COUNT] = {
     {CAT_LETTER_COLORS, kLettersEn, kLettersRu},
 };
 
+// A key the cat holds down.
+struct HeldKey {
+    int id;
+    DWORD vk;
+};
+
 struct App {
     HINSTANCE instance = nullptr;
     HWND hwnd = nullptr;
@@ -152,6 +160,7 @@ struct App {
 
     bool dragging = false;
     bool petting = false;
+    std::vector<HeldKey> heldKeys;
     POINT dragOffset{};
 
     std::vector<uint8_t> pixels;
@@ -323,8 +332,22 @@ LRESULT CALLBACK KeyboardHook(int code, WPARAM wParam, LPARAM lParam) {
                                       : static_cast<int>(0x1000u | info->vkCode);
         const std::string typed = down && !pos.label ? LayoutCharacter(info) : std::string();
         cat_key_named(g.cat, id, down ? 1 : 0, pos.x, pos.row, pos.label ? pos.label : (typed.empty() ? nullptr : typed.c_str()));
+        const auto held = std::find_if(g.heldKeys.begin(), g.heldKeys.end(), [id](const HeldKey &key) { return key.id == id; });
+        if (down && held == g.heldKeys.end()) g.heldKeys.push_back({id, info->vkCode});
+        else if (!down && held != g.heldKeys.end()) g.heldKeys.erase(held);
     }
     return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+
+// Windows keeps key events from the hook on the lock screen, at a UAC prompt and
+// in windows run as administrator, so a release can be missed (Win+L): a key that
+// is no longer down is let go, or the cat's paw would stay on it.
+void ReleaseLostKeys() {
+    for (size_t i = g.heldKeys.size(); i-- > 0;) {
+        if (GetAsyncKeyState(static_cast<int>(g.heldKeys[i].vk)) & 0x8000) continue;
+        cat_key(g.cat, g.heldKeys[i].id, 0, 0.0f, CAT_ROW_HOME);
+        g.heldKeys.erase(g.heldKeys.begin() + static_cast<std::ptrdiff_t>(i));
+    }
 }
 
 LRESULT CALLBACK MouseHook(int code, WPARAM wParam, LPARAM lParam) {
@@ -885,6 +908,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     case WM_TIMER:
         if (wParam == kTimerId) Tick();
         if (wParam == kStatsTimer) SaveStatistics();
+        if (wParam == kHeldTimer) ReleaseLostKeys();
         return 0;
     case WM_ENDSESSION:
         if (wParam) SaveStatistics();
@@ -952,6 +976,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         return 0;
     case WM_DESTROY:
         KillTimer(hwnd, kStatsTimer);
+        KillTimer(hwnd, kHeldTimer);
         KillTimer(hwnd, kTimerId);
         RemoveTrayIcon();
         PostQuitMessage(0);
@@ -1057,6 +1082,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     g.mouseHook = SetWindowsHookExW(WH_MOUSE_LL, MouseHook, instance, 0);
     cat_set_keyboard_blocked(g.cat, g.keyboardHook ? 0 : 1);
     SetTimer(g.hwnd, kTimerId, 16, nullptr);
+    SetTimer(g.hwnd, kHeldTimer, 1000, nullptr);
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
