@@ -160,6 +160,7 @@ struct App {
 
     bool dragging = false;
     bool petting = false;
+    int modal = 0; // a dialog is open: no menu meanwhile
     std::vector<HeldKey> heldKeys;
     POINT dragOffset{};
 
@@ -326,6 +327,9 @@ LRESULT CALLBACK KeyboardHook(int code, WPARAM wParam, LPARAM lParam) {
     if (code == HC_ACTION && g.cat) {
         const auto *info = reinterpret_cast<const KBDLLHOOKSTRUCT *>(lParam);
         const bool down = wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN;
+        // Not keys: text sent as characters, and the extra Ctrl and Shift that
+        // Windows makes up for AltGr and for the arrow block.
+        if (info->vkCode == VK_PACKET || (info->scanCode & 0x200u)) return CallNextHookEx(nullptr, code, wParam, lParam);
         const bool extended = (info->flags & LLKHF_EXTENDED) != 0;
         const KeyPosition pos = PositionForScanCode(info->scanCode, extended);
         const int id = info->scanCode ? static_cast<int>(info->scanCode | (extended ? 0x100u : 0u))
@@ -664,7 +668,10 @@ void HandleCommand(UINT command) {
             cc.rgbResult = RGB((g.letterRgb >> 16) & 0xFF, (g.letterRgb >> 8) & 0xFF, g.letterRgb & 0xFF);
             cc.lpCustColors = custom;
             cc.Flags = CC_FULLOPEN | CC_RGBINIT;
-            if (!ChooseColorW(&cc)) return;
+            ++g.modal;
+            const BOOL chosen = ChooseColorW(&cc);
+            --g.modal;
+            if (!chosen) return;
             g.letterRgb = (static_cast<DWORD>(GetRValue(cc.rgbResult)) << 16) |
                           (static_cast<DWORD>(GetGValue(cc.rgbResult)) << 8) | GetBValue(cc.rgbResult);
             WriteSetting(L"LetterRgb", g.letterRgb);
@@ -688,7 +695,10 @@ void HandleCommand(UINT command) {
         Render();
     } else if (command == kCmdTuning || command == kCmdDeskLength) {
         const LPARAM first = command == kCmdDeskLength ? IDC_LENGTH : IDC_HOLD;
-        if (DialogBoxParamW(g.instance, MAKEINTRESOURCEW(IDD_TUNING), g.hwnd, TuningDialog, first) == IDOK) {
+        ++g.modal;
+        const INT_PTR answer = DialogBoxParamW(g.instance, MAKEINTRESOURCEW(IDD_TUNING), g.hwnd, TuningDialog, first);
+        --g.modal;
+        if (answer == IDOK) {
             ApplyCatSettings();
             WriteSetting(L"MouseHoldMs", static_cast<DWORD>(g.mouseHoldMs));
             WriteSetting(L"SleepAfterS", static_cast<DWORD>(g.sleepAfterS));
@@ -795,6 +805,7 @@ void AddColors(HMENU menu, int part) {
 // The menu, grouped by what a setting is about: the cat, its workplace, the
 // names of keys, the drawing, the window.
 void ShowMenu() {
+    if (g.modal) return; // its commands would open a second dialog over the first
     static const wchar_t *const stylesEn[] = {L"Pixel", L"Cartoon", L"Pencil sketch"};
     static const wchar_t *const stylesRu[] = {L"Пиксельный", L"Мультяшный", L"Карандаш"};
     static_assert(sizeof(stylesEn) / sizeof(stylesEn[0]) == CAT_STYLE_COUNT, "a name for every style");
@@ -954,7 +965,10 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         }
         return 0;
     case WM_CAPTURECHANGED:
-        g.dragging = false;
+        if (g.dragging) { // the drag was cut short (Alt+Tab): the cat stays where it is
+            g.dragging = false;
+            SavePosition();
+        }
         if (g.petting) {
             g.petting = false;
             cat_pet(g.cat, 0);
