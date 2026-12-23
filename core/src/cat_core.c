@@ -2907,7 +2907,7 @@ int cat_picture_width(const CatState *c) {
     return W;
 }
 
-void cat_set_mouse_hold(CatState *c, double seconds) { c->mouse_hold = seconds < 0.1 ? 0.1 : seconds; }
+void cat_set_mouse_hold(CatState *c, double seconds) { c->mouse_hold = seconds >= 0.1 ? seconds : 0.1; }
 
 void cat_set_sleep_after(CatState *c, double seconds) { c->sleep_after = seconds > 0.0 ? seconds : 0.0; }
 
@@ -2964,7 +2964,7 @@ void cat_key_named(CatState *c, int key_id, int down, float x, int row, const ch
     int i;
     if (row < CAT_ROW_FUNCTION) row = CAT_ROW_FUNCTION;
     if (row > CAT_ROW_SPACE) row = CAT_ROW_SPACE;
-    if (x < 0.0f) x = 0.0f;
+    if (!(x >= 0.0f)) x = 0.0f; /* NaN too */
     if (x > (float)CAT_KEYBOARD_UNITS) x = (float)CAT_KEYBOARD_UNITS;
     c->last_activity = c->time;
 
@@ -3019,6 +3019,7 @@ void cat_key_named(CatState *c, int key_id, int down, float x, int row, const ch
 }
 
 void cat_mouse_move(CatState *c, float x, float y) {
+    if (!isfinite(x) || !isfinite(y)) return; /* e.g. a screen of no size */
     if (x < 0.0f) x = 0.0f;
     if (x > 1.0f) x = 1.0f;
     if (y < 0.0f) y = 0.0f;
@@ -3044,6 +3045,7 @@ void cat_mouse_button(CatState *c, int button, int down) {
 }
 
 void cat_scroll(CatState *c, float notches) {
+    if (!isfinite(notches)) return;
     if (notches != 0) {
         /* A trackpad swipe comes as dozens of events: count it as one scroll. */
         if (c->time - c->last_scroll > 0.4) cat_stats_record(&c->stats, SCROLL);
@@ -3051,7 +3053,7 @@ void cat_scroll(CatState *c, float notches) {
     }
     c->last_activity = c->time;
     c->mouse_until = c->time + c->mouse_hold;
-    c->wheel_travel += fabsf(notches);
+    c->wheel_travel = fmodf(c->wheel_travel + fminf(fabsf(notches), 100.0f), 2.0f); /* only its parity is drawn */
     c->wheel_timer = 0.25f;
 }
 
@@ -3068,7 +3070,7 @@ int cat_tick(CatState *c, double dt) {
     int on_mouse;
     Pose pose;
 
-    if (dt < 0.0) dt = 0.0;
+    if (!(dt > 0.0)) dt = 0.0; /* NaN too */
     if (dt > 0.25) dt = 0.25;
     c->time += dt;
 
