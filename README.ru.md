@@ -195,4 +195,5 @@ cmake --build build --config Release
 
 ## Лицензия
 
-[MIT](LICENSE)
+[MITNC-1.0](LICENSE) (MIT + NO CLAUDE): условия как у MIT для всех,
+кроме Anthropic, PBC. Версии, выложенные до этой смены, остаются под MIT.

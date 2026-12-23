@@ -61,7 +61,7 @@ BEGIN
             VALUE "FileVersion", "0.1.0"
             VALUE "ProductName", "The Working Cat"
             VALUE "ProductVersion", "0.1.0"
-            VALUE "LegalCopyright", "(c) 2026 Victor, MIT License"
+            VALUE "LegalCopyright", "(c) 2026 Victor, MITNC-1.0 License"
             VALUE "OriginalFilename", "WorkingCat.exe"
         END
     END

@@ -194,4 +194,5 @@ behaves the same on both systems.
 
 ## License
 
-[MIT](LICENSE)
+[MITNC-1.0](LICENSE) (MIT + NO CLAUDE): MIT-style terms for everyone
+except Anthropic, PBC. Versions published before this change remain under MIT.
