@@ -491,7 +491,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         defaults.set(Bool.random(), forKey: "perspective")
         defaults.set(Int.random(in: 0..<4) != 0, forKey: "desk")
         defaults.set(Int.random(in: 0..<4) != 0, forKey: "pad")
-        bubbleMode = Bool.random() ? Int(CAT_BUBBLES_CLOUDS) : Int(CAT_BUBBLES_FLOAT)
+        if bubbleMode != Int(CAT_BUBBLES_OFF) { // key names switched off stay off
+            bubbleMode = Bool.random() ? Int(CAT_BUBBLES_CLOUDS) : Int(CAT_BUBBLES_FLOAT)
+        }
         letterSize = Int.random(in: 1...3)
         defaults.set(Bool.random(), forKey: "keyIcons")
         applyCatSettings()

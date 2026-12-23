@@ -719,7 +719,8 @@ void HandleCommand(UINT command) {
         g.perspective = pick(2) == 1;
         g.desk = pick(4) != 0;
         g.pad = pick(4) != 0;
-        g.bubbleMode = pick(2) ? CAT_BUBBLES_FLOAT : CAT_BUBBLES_CLOUDS;
+        if (g.bubbleMode != CAT_BUBBLES_OFF) // key names switched off stay off
+            g.bubbleMode = pick(2) ? CAT_BUBBLES_FLOAT : CAT_BUBBLES_CLOUDS;
         g.letterSize = 1 + pick(3);
         g.keyIcons = pick(2) == 1;
         ApplyCatSettings();
