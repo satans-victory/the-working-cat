@@ -38,6 +38,7 @@
 #include "cat_core.h"
 #include "resource.h"
 #include "statistics.h"
+#include "cat_library.h"
 
 namespace {
 
@@ -69,6 +70,8 @@ enum Command : UINT {
     kCmdViewPerspective = 249,
     kCmdTuning = 250,
     kCmdStatistics = 251,
+    kCmdSaveCat = 252,
+    kCmdLibrary = 253,
     kCmdStyleBase = 210, // + CAT_STYLE_*
     kCmdCoatBase = 300,  // + CAT_COAT_*
     kCmdColorBase = 400,   // + part * 20 + choice
@@ -535,6 +538,57 @@ const wchar_t *ColorSettingName(int part) {
     return names[part];
 }
 
+void RememberEyes() {
+    const auto look = cat_capture_look(g.cat);
+    WriteSetting(L"IrisLeft", look.iris_left);
+    WriteSetting(L"IrisRight", look.iris_right);
+}
+
+void RememberAppearance() {
+    WriteSetting(L"Style", g.style);
+    WriteSetting(L"Body", g.figure);
+    WriteSetting(L"Coat", g.coat);
+    WriteSetting(L"Outline", g.outline);
+    for (int part = 0; part < CAT_PART_COUNT; ++part) WriteSetting(ColorSettingName(part), g.colors[part]);
+    WriteSetting(L"LetterRgb", g.letterRgb);
+    WriteSetting(L"FullKeyboard", g.fullKeyboard);
+    WriteSetting(L"LeftHanded", g.leftHanded);
+    WriteSetting(L"Perspective", g.perspective);
+    WriteSetting(L"Desk", g.desk);
+    WriteSetting(L"DeskLength", g.deskLength);
+    WriteSetting(L"EyeSize", g.eyeSize);
+    WriteSetting(L"Pad", g.pad);
+    WriteSetting(L"Rest", g.rest);
+    WriteSetting(L"BubbleMode", g.bubbleMode);
+    WriteSetting(L"LetterSize", g.letterSize);
+    WriteSetting(L"KeyIcons", g.keyIcons);
+    RememberEyes();
+}
+
+void UseAppearance(const CatLook &look) {
+    if (!cat_apply_look(g.cat, &look)) return;
+    g.style = look.style;
+    g.figure = look.figure;
+    g.coat = look.coat;
+    g.outline = look.outline;
+    std::copy(std::begin(look.colors), std::end(look.colors), g.colors);
+    g.letterRgb = look.letter_rgb;
+    g.fullKeyboard = look.full_keyboard != 0;
+    g.leftHanded = look.left_handed != 0;
+    g.perspective = look.perspective != 0;
+    g.desk = look.desk != 0;
+    g.deskLength = look.desk_length;
+    g.eyeSize = look.eye_size;
+    g.pad = look.pad != 0;
+    g.rest = look.rest;
+    g.bubbleMode = look.bubble_mode;
+    g.letterSize = look.letter_size;
+    g.keyIcons = look.key_icons != 0;
+    RememberAppearance();
+    FitWindow();
+    Render();
+}
+
 // A number the way people write it here: "1.5" or "1,5", no trailing zeros.
 void SetNumber(HWND dialog, int id, double value) {
     wchar_t text[32];
@@ -679,7 +733,10 @@ void HandleCommand(UINT command) {
         if (choice < kColorParts[part].count) {
             g.colors[part] = choice;
             ApplyCatSettings();
-            if (part == CAT_PART_EYES && choice == CAT_EYE_COLORS - 1) cat_shuffle_odd_eyes(g.cat); // new odd eyes
+            if (part == CAT_PART_EYES && choice == CAT_EYE_COLORS - 1) {
+                cat_shuffle_odd_eyes(g.cat);
+                RememberEyes();
+            }
             WriteSetting(ColorSettingName(part), static_cast<DWORD>(choice));
             Render();
         }
@@ -706,6 +763,12 @@ void HandleCommand(UINT command) {
             WriteSetting(L"EyeSize", static_cast<DWORD>(g.eyeSize));
             Render();
         }
+    } else if (command == kCmdSaveCat || command == kCmdLibrary) {
+        CatLook look = cat_capture_look(g.cat);
+        ++g.modal;
+        const bool chosen = ShowCatLibrary(g.hwnd, g.russian, command == kCmdSaveCat, &look);
+        --g.modal;
+        if (chosen) UseAppearance(look);
     } else if (command == kCmdRandomCat) {
         // Everything about the cat's looks at random; hand, sizes and timings stay.
         static std::mt19937 rng{std::random_device{}()};
@@ -724,20 +787,8 @@ void HandleCommand(UINT command) {
         g.letterSize = 1 + pick(3);
         g.keyIcons = pick(2) == 1;
         ApplyCatSettings();
-        WriteSetting(L"Style", static_cast<DWORD>(g.style));
-        WriteSetting(L"Body", static_cast<DWORD>(g.figure));
-        WriteSetting(L"Coat", static_cast<DWORD>(g.coat));
-        WriteSetting(L"Outline", static_cast<DWORD>(g.outline));
-        for (int part = 0; part < CAT_PART_COUNT; ++part)
-            WriteSetting(ColorSettingName(part), static_cast<DWORD>(g.colors[part]));
-        WriteSetting(L"FullKeyboard", g.fullKeyboard ? 1 : 0);
-        WriteSetting(L"Perspective", g.perspective ? 1 : 0);
-        WriteSetting(L"Desk", g.desk ? 1 : 0);
-        WriteSetting(L"Pad", g.pad ? 1 : 0);
-        WriteSetting(L"BubbleMode", static_cast<DWORD>(g.bubbleMode));
-        WriteSetting(L"LetterSize", static_cast<DWORD>(g.letterSize));
-        WriteSetting(L"KeyIcons", g.keyIcons ? 1 : 0);
         cat_shuffle_odd_eyes(g.cat);
+        RememberAppearance();
         Render();
     } else if (command == kCmdDesk) {
         g.desk = !g.desk;
@@ -835,7 +886,8 @@ void ShowMenu() {
 
     HMENU menu = CreatePopupMenu();
     AddItem(menu, kCmdStatistics, Text(L"Cat diary\u2026", L"Дневник котика\u2026"));
-    AddItem(menu, kCmdRandomCat, Text(L"Random cat", L"Случайный котик"));
+    AddItem(menu, kCmdSaveCat, Text(L"Save cat…", L"Сохранить котика…"));
+    AddItem(menu, kCmdLibrary, Text(L"Saved cats…", L"Библиотека котиков…"));
     AddSeparator(menu);
 
     HMENU catMenu = AddSubmenu(menu, Text(L"Cat", L"Котик"));
@@ -852,6 +904,8 @@ void ShowMenu() {
             g.leftHanded ? Text(L"On the mouse and O", L"На мышке и на O") : Text(L"On the mouse and W", L"На мышке и на W"),
             g.rest == CAT_REST_MOUSE);
     AddItem(catMenu, kCmdLeftHanded, Text(L"Left-handed", L"Левша"), g.leftHanded);
+    AddSeparator(catMenu);
+    AddItem(catMenu, kCmdRandomCat, Text(L"Random cat", L"Случайный котик"));
 
     HMENU placeMenu = AddSubmenu(menu, Text(L"Workplace", L"Рабочее место"));
     HMENU viewMenu = AddSubmenu(placeMenu, Text(L"View", L"Вид"));
@@ -1062,6 +1116,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     g.letterRgb = ReadSetting(L"LetterRgb", 0xFF8A3D) & 0xFFFFFF;
     cat_set_pc_labels(g.cat, 1);
     ApplyCatSettings();
+    if (g.colors[CAT_PART_EYES] == CAT_EYE_COLORS - 1) {
+        CatLook look = cat_capture_look(g.cat);
+        look.iris_left = ReadSetting(L"IrisLeft", look.iris_left);
+        look.iris_right = ReadSetting(L"IrisRight", look.iris_right);
+        cat_apply_look(g.cat, &look);
+    }
 
     const SIZE size = WindowSize();
     POINT pos = CornerPosition();
